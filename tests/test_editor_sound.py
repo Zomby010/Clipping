@@ -311,3 +311,18 @@ def test_export_with_everything_is_platform_loud(tmp_path, media_files):
     got = media.probe(rec["path"])
     assert (got.width, got.height) == (1080, 1920) and got.has_audio
     assert abs(got.duration - 6.0) < 0.2
+
+
+def test_a_cut_with_no_sound_at_all_still_renders(tmp_path):
+    """Loudness evening on pure silence gave NaN and the export failed (videos without sound)."""
+    import subprocess
+    from clipping.editor import media, project as P, render
+    video = tmp_path / "silent.mp4"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=180x320:d=3:r=10",
+                    "-pix_fmt", "yuv420p", str(video)], check=True)
+    pr = P.Project()
+    src = pr.add_source(media.probe(str(video)))
+    pr.add_segment(src.id, 0, 2)
+    out = tmp_path / "out.mp4"
+    render.run(render.build_command(pr, str(out), render.PREVIEW, voices=[]), pr.total_length)
+    assert media.probe(str(out)).duration > 1.5
