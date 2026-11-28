@@ -479,7 +479,11 @@ class SoundPanelsMixin:
         if self._loading or not (self.project.logo or {}).get("path"):
             return
         logo = self.project.logo
-        logo["corner"] = {n: v for v, n in O.LOGO_CORNERS}.get(self.logo_corner.get(), "top-left")
+        corner = {n: v for v, n in O.LOGO_CORNERS}.get(self.logo_corner.get(), "top-left")
+        if corner != logo.get("corner", "top-left"):   # picking a corner undoes a spot you dragged it to
+            logo.pop("x", None)
+            logo.pop("y", None)
+        logo["corner"] = corner
         logo["size"] = round(_float(self.logo_size, 0.16, 0.05, 0.4), 3)
         logo["opacity"] = round(_float(self.logo_opacity, 0.85, 0.1, 1.0), 2)
         self._remember_logo()
