@@ -52,8 +52,22 @@ def rewrap(widget, width: int) -> None:
         return
     for child in widget.winfo_children():
         if isinstance(child, ttk.Label) and str(child.cget("wraplength") or "0") not in ("", "0"):
-            child.configure(wraplength=width)
+            child.configure(wraplength=max(120, width - _side_padding(child)))
         rewrap(child, width)
+
+
+def _side_padding(widget) -> int:
+    """Left + right padding a packed widget has (an indented label needs a narrower wrap)."""
+    try:
+        pad = widget.pack_info().get("padx", 0)
+    except Exception:
+        return 0
+    if isinstance(pad, (tuple, list)):
+        return sum(int(p) for p in pad)
+    try:
+        return sum(int(p) for p in str(pad).split()) if " " in str(pad) else 2 * int(pad)
+    except ValueError:
+        return 0
 
 
 class Section(ttk.Frame):
