@@ -11,6 +11,11 @@ All notable changes to the **OpenSource Clipping** project will be documented in
 ## [Unreleased]
 
 ### Added
+- Clip Editor phase B, **most wanted features** (Framing tab):
+  - **Freeze frame** at the playhead, 0.3 to 5 s: the moment splits, the frame holds in between (`Segment.freeze`), its own sound pauses, music and voices carry on. Deleting it joins the moment again.
+  - **Transitions** between moments: cut, fade through black, dissolve, slide, zoom, 0.2 to 1 s (`Segment.join`, `Segment.join_seconds`), drawn with ffmpeg's xfade and a sound crossfade. They overlap the moments, so the cut list shows how much shorter the video gets, and everything placed on a moment follows. A transition never takes more than half of either moment.
+  - **Colour and filters**: looks (Vivid, Warm, Cool, Black and white, Faded, Punchy) and brightness, contrast, saturation and warmth sliders per moment or for all (`Segment.look`, `clipping/editor/looks.py`).
+  - Edits with only cuts and no looks render with exactly the same ffmpeg command as before.
 - Clip Editor phase A, **easier editing**:
   - Timeline: drag a moment's edges to trim it and its middle to move it; zoom with Ctrl + wheel or − / + / Fit, scroll when zoomed; edges snap to the playhead and the other moments (Shift or the **Snap** box turns it off); Esc cancels; one Undo step per drag. The buttons are unchanged.
   - Faster previews: each moment is cached in `<edit>/Preview/pieces/`, joined without re-encoding, then one pass adds text, reactions, logo and the sound mix. On a 37 s cut of 6 moments the wait after trimming a moment went from about 12 s to 6 s, after a text change from 12 s to 4 s, and after moving a moment from 12 s to 5 s; the very first preview takes about the same as before (13 to 15 s). The export is still one pass from the original videos.

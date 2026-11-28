@@ -96,7 +96,7 @@ def _segment_for(project, line: dict):
     if own[1].source_in - 1e-6 <= t <= own[1].source_out + 1e-6:
         return own
     for i, s in enumerate(project.segments):
-        if s.source_id == own[1].source_id and s.source_in - 1e-6 <= t <= s.source_out + 1e-6:
+        if s.source_id == own[1].source_id and not s.freeze and s.source_in - 1e-6 <= t <= s.source_out + 1e-6:
             return i, s
     return own  # trimmed past it: it simply starts with its moment
 

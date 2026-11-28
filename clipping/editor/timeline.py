@@ -132,25 +132,63 @@ def segment_length(source_in: float, source_out: float, speed: float = 1.0) -> f
     return max(0.0, (source_out - source_in) / speed)
 
 
+# Phase B: how moments join. "cut" is the plain join every older edit has.
+TRANSITIONS = ("cut", "fade", "dissolve", "slide", "zoom")
+TRANSITION_SECONDS = (0.2, 1.0)
+
+
+def piece_length(seg) -> float:
+    """How long one moment lasts on its own (a freeze frame lasts its hold time)."""
+    hold = float(getattr(seg, "freeze", 0.0) or 0.0)
+    if hold > 0:
+        return hold
+    return segment_length(seg.source_in, seg.source_out, seg.speed)
+
+
+def overlap(segments, index: int) -> float:
+    """Seconds moment ``index`` overlaps the one before it (its transition),
+    kept below half of either moment so a transition never eats a whole moment."""
+    if index <= 0 or index >= len(segments):
+        return 0.0
+    seg = segments[index]
+    if (getattr(seg, "join", "cut") or "cut") == "cut":
+        return 0.0
+    want = float(getattr(seg, "join_seconds", 0.5) or 0.5)
+    want = min(TRANSITION_SECONDS[1], max(TRANSITION_SECONDS[0], want))
+    room = min(piece_length(segments[index - 1]), piece_length(seg)) / 2
+    return round(max(0.0, min(want, room - 0.02)), 3)
+
+
 def layout(segments) -> list[Piece]:
     """Place segments one after another. ``segments`` items need
-    ``source_in``, ``source_out`` and ``speed`` attributes."""
+    ``source_in``, ``source_out`` and ``speed`` attributes. A transition makes
+    a moment start before the one before it ends (phase B)."""
     pieces, t = [], 0.0
     for i, seg in enumerate(segments):
-        length = segment_length(seg.source_in, seg.source_out, seg.speed)
+        length = piece_length(seg)
+        t -= overlap(segments, i)
         pieces.append(Piece(i, t, t + length, seg.source_in, seg.source_out, seg.speed or 1.0))
         t += length
     return pieces
 
 
 def total_length(segments) -> float:
-    return sum(segment_length(s.source_in, s.source_out, s.speed) for s in segments)
+    pieces = layout(segments)
+    return pieces[-1].edit_end if pieces else 0.0
+
+
+def transitions_time(segments) -> float:
+    """How much shorter the transitions make the video."""
+    return round(sum(overlap(segments, i) for i in range(len(segments))), 3)
 
 
 def edit_to_source(segments, edit_time: float) -> tuple[int, float] | None:
-    """Which segment plays at ``edit_time`` and the matching source time."""
+    """Which segment plays at ``edit_time`` and the matching source time
+    (during a transition, the moment that is ending)."""
     for p in layout(segments):
         if p.edit_start <= edit_time < p.edit_end:
+            if getattr(segments[p.index], "freeze", 0):
+                return p.index, p.source_in
             return p.index, p.source_in + (edit_time - p.edit_start) * p.speed
     return None
 
@@ -158,6 +196,8 @@ def edit_to_source(segments, edit_time: float) -> tuple[int, float] | None:
 def source_to_edit(segments, index: int, source_time: float) -> float:
     """Edit time of ``source_time`` inside segment ``index`` (clamped to it)."""
     p = layout(segments)[index]
+    if getattr(segments[index], "freeze", 0):
+        return p.edit_start
     clamped = min(max(source_time, p.source_in), p.source_out)
     return p.edit_start + (clamped - p.source_in) / p.speed
 

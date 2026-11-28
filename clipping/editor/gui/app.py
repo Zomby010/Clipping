@@ -45,6 +45,7 @@ from clipping.editor.gui.review_panels import ReviewPanelsMixin
 from clipping.editor.gui.reaction_panels import ReactionPanelsMixin
 from clipping.editor.gui.sound_panels import SoundPanelsMixin
 from clipping.editor.gui.text_panels import ScrollPage, TextPanelsMixin
+from clipping.editor.gui.look_panels import LookPanelsMixin
 from clipping.editor.gui.place_panel import PlacePanelMixin
 from clipping.editor.gui.timeline_panel import LANES, LANE_H, LANE_LABEL_W, LANE_TOP, TimelineMixin  # noqa: F401
 
@@ -109,7 +110,7 @@ def ui_font(root) -> tuple[str, int]:
     return (family, 10)
 
 
-class EditorApp(TimelineMixin, PlacePanelMixin, TextPanelsMixin, StoryPanelsMixin, ReactionPanelsMixin, SoundPanelsMixin, ReviewPanelsMixin, PlatformPanelsMixin):
+class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, TextPanelsMixin, StoryPanelsMixin, ReactionPanelsMixin, SoundPanelsMixin, ReviewPanelsMixin, PlatformPanelsMixin):
     APP_NAME = APP_NAME
     COLORS = COLORS
 
@@ -494,6 +495,8 @@ class EditorApp(TimelineMixin, PlacePanelMixin, TextPanelsMixin, StoryPanelsMixi
         ttk.Button(t, text="Use for every moment", command=self.framing_to_all).pack(anchor="w", pady=(14, 4))
         self.auto_info = tk.StringVar()
         ttk.Label(t, textvariable=self.auto_info, style="Help.TLabel", wraplength=255, justify="left").pack(anchor="w")
+        ttk.Frame(t, style="Card.TFrame", height=8).pack()
+        self._build_phase_b(t)   # phase B: freeze frame, transition, colour
 
     def _build_export_tab(self, t):
         ttk.Label(t, text="Export", style="Card.TLabel",
@@ -622,14 +625,14 @@ class EditorApp(TimelineMixin, PlacePanelMixin, TextPanelsMixin, StoryPanelsMixi
             for i, seg in enumerate(self.project.segments, start=1):
                 src = self.project.source(seg.source_id)
                 self.tree.insert("", "end", iid=seg.id, values=(
-                    i, "–" if seg.reaction else timeline.format_time(seg.source_in, True),
-                    "–" if seg.reaction else timeline.format_time(seg.source_out, True),
+                    i, "–" if seg.reaction else "freeze" if seg.freeze else timeline.format_time(seg.source_in, True),
+                    "–" if seg.reaction or seg.freeze else timeline.format_time(seg.source_out, True),
                     timeline.format_time(seg.length, True),
                     f"{seg.speed:g}x", src.name if src else "?"))
             if sel and self.tree.exists(sel):
                 self.tree.selection_set(sel)
                 self.tree.see(sel)
-            self.total_var.set(timeline.describe_length(self.project.total_length))
+            self.total_var.set(timeline.describe_length(self.project.total_length) + self.transitions_note())
             self.undo_btn.configure(state="normal" if self.history.can_undo() else "disabled")
             self.redo_btn.configure(state="normal" if self.history.can_redo() else "disabled")
             self._refresh_framing()
@@ -662,6 +665,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, TextPanelsMixin, StoryPanelsMixi
         self.fr_zoom.set(seg.framing.zoom)
         self.fr_speed.set(f"{seg.speed:g}x")
         self._refresh_original_level(seg)   # phase 3
+        self._refresh_phase_b(seg, i)        # phase B
         src = self.project.source(seg.source_id)
         self.detail_var.set(f"Moment {i + 1}: {timeline.format_time(seg.source_in, True)} to "
                             f"{timeline.format_time(seg.source_out, True)}, lasts "
@@ -884,7 +888,12 @@ class EditorApp(TimelineMixin, PlacePanelMixin, TextPanelsMixin, StoryPanelsMixi
         i = self.selected_index()
         if i is None:
             return
-        self.project.remove_segment(i)
+        seg = self.project.segments[i]
+        if seg.freeze and seg.split_here:   # phase B: the moment it split joins up again
+            from clipping.editor import reactions as R
+            R.remove(self.project, seg.id)
+        else:
+            self.project.remove_segment(i)
         nxt = self.project.segments[min(i, len(self.project.segments) - 1)].id if self.project.segments else None
         self.commit(f"Deleted moment {i + 1}. Undo brings it back.", keep_selection=nxt)
 

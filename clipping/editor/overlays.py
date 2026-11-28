@@ -135,7 +135,7 @@ def _place(project, item: dict) -> float | None:
     found = own if own[1].source_in <= t < own[1].source_out else None
     if found is None:  # the moment was split and this is now in the other half
         for i, s in enumerate(project.segments):
-            if s.source_id == own[1].source_id and s.source_in <= t < s.source_out:
+            if s.source_id == own[1].source_id and not s.freeze and s.source_in <= t < s.source_out:
                 found = (i, s)
                 break
     if found is None:
