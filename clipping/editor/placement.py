@@ -12,6 +12,7 @@ Things you can move:
     hook        project.hook["x"], ["y"] (top-middle of the text), ["scale"]
     popup       a text overlay's "x", "y" (centre) and "scale"
     mark        an arrow or circle: "x", "y" (centre) and "size" (already there)
+    sticker     a sticker (phase E): "x", "y" (centre) and "size"
     corner      a corner reaction: "x", "y" (top-left) and "width"
     logo        project.logo["x"], ["y"] (top-left) and "size"
 
@@ -26,8 +27,8 @@ from clipping.editor import overlays as O
 from clipping.editor import styles as S
 from clipping.editor import text_layers as T
 
-MIN_SIZE = {"mark": 0.08, "corner": 0.12, "logo": 0.05}
-MAX_SIZE = {"mark": 0.5, "corner": 0.9, "logo": 0.4}
+MIN_SIZE = {"mark": 0.08, "corner": 0.12, "logo": 0.05, "sticker": 0.05}
+MAX_SIZE = {"mark": 0.5, "corner": 0.9, "logo": 0.4, "sticker": 0.9}
 SCALE = (0.4, 3.0)
 
 
@@ -67,7 +68,7 @@ def items_at(project, t: float, w: int, h: int, img_sizes: dict | None = None) -
     hook = project.hook or {}
     if hook.get("text"):
         plain, emoji = T.split_emoji(hook["text"])
-        size = int(S.HOOK_STYLE.size * h / 1920 * T.item_scale(hook))
+        size = int(S.HOOK_STYLE.size * S.text_scale(w, h) * T.item_scale(hook))
         hx, hy = T.hook_place(hook) or (0.5, 0.12)
         x, y, bw, bh = _text_box(plain or emoji, size, w, hx * w, hy * h)
         if emoji and plain:
@@ -79,7 +80,7 @@ def items_at(project, t: float, w: int, h: int, img_sizes: dict | None = None) -
             if not (float(o.get("start", 0)) <= t <= float(o.get("end", 0))):
                 continue
             plain, emoji = T.split_emoji(o.get("text", ""))
-            size = int(S.POPUP_STYLE.size * h / 1920 * T.item_scale(o))
+            size = int(S.POPUP_STYLE.size * S.text_scale(w, h) * T.item_scale(o))
             fx, fy = T.popup_xy(o)
             x, y, bw, bh = _text_box(plain or emoji, size, w, fx * w, fy * h)
             y -= bh // 2
@@ -94,6 +95,11 @@ def items_at(project, t: float, w: int, h: int, img_sizes: dict | None = None) -
             side = int(float(o.get("size", 0.22)) * w)
             x, y = O.mark_xy(o, w, h, side)
             out.append(Item(o["id"], "mark", kind.capitalize(), x, y, side, side))
+        elif kind == "sticker" and o.get("visible", True):         # phase E
+            if not (float(o.get("start", 0)) <= t <= float(o.get("end", 0))):
+                continue
+            x, y, bw, bh = O.sticker_rect(o, w, h)
+            out.append(Item(o["id"], "sticker", "Sticker", x, y, bw, bh))
         elif kind == "reaction" and o.get("style") == "corner" and o.get("visible", True):
             if not (float(o.get("start", 0)) <= t <= float(o.get("end", 0))):
                 continue
@@ -141,10 +147,10 @@ def move(project, item: Item, dx: float, dy: float, w: int, h: int) -> None:
         centre_y = ny + item.h / 2
         plain, emoji = T.split_emoji(data.get("text", ""))
         if emoji and plain:
-            size = int(S.POPUP_STYLE.size * h / 1920 * T.item_scale(data))
+            size = int(S.POPUP_STYLE.size * S.text_scale(w, h) * T.item_scale(data))
             centre_y = ny + int(size * 1.2) + (item.h - int(size * 1.2)) / 2
         data["x"], data["y"] = _clamp((nx + item.w / 2) / w), _clamp(centre_y / h)
-    elif item.kind == "mark":
+    elif item.kind in ("mark", "sticker"):
         data["x"], data["y"] = _clamp((nx + item.w / 2) / w), _clamp((ny + item.h / 2) / h)
     elif item.kind == "corner":
         data["x"], data["y"] = _clamp(nx / w), _clamp(ny / h)
@@ -166,7 +172,7 @@ def resize(project, item: Item, new_w: float, w: int, h: int) -> None:
         return
     frac = new_w / w
     lo, hi = MIN_SIZE[item.kind], MAX_SIZE[item.kind]
-    if item.kind == "mark":
+    if item.kind in ("mark", "sticker"):
         data["size"] = _clamp(frac, lo, hi)
     elif item.kind == "corner":
         if not ("x" in data and "y" in data):
@@ -181,5 +187,8 @@ def resize(project, item: Item, new_w: float, w: int, h: int) -> None:
 def reset(project, item: Item) -> None:
     """Back to the named spot and normal size."""
     data = find(project, item.key)
+    if item.kind == "sticker":            # a sticker has no named spot: back to the middle, normal size
+        data.update(x=0.5, y=0.4, size=0.3)
+        return
     for k in ("x", "y", "scale", "width"):
         data.pop(k, None)

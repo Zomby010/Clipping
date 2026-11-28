@@ -1,0 +1,114 @@
+<title>Clip Editor Phase E Tests</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+/* Layout: one column checklist, sticky tally on top, grouped by phase. Same look as the phase test pages. */
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1d2330;--muted:#5d6779;--line:#dde1e8;--accent:#c2410c;--pass:#18794e;--fail:#c0262d;--on:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10141c;--card:#181e29;--fg:#eef0f5;--muted:#9aa4b6;--line:#2c3445;--accent:#ff8a4c;--pass:#4cc38a;--fail:#ff7b72;--on:#10141c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10141c;--card:#181e29;--fg:#eef0f5;--muted:#9aa4b6;--line:#2c3445;--accent:#ff8a4c;--pass:#4cc38a;--fail:#ff7b72;--on:#10141c;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 Inter,system-ui,sans-serif;padding-block:0 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:760px;margin:0 auto}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;text-wrap:balance}
+h1{font-size:28px;margin:24px 0 4px}
+h2{font-size:18px;margin:28px 0 4px}
+p{margin:4px 0 8px;color:var(--muted)}
+code{overflow-wrap:anywhere;color:var(--fg);font-size:13px}
+#bar{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);border-bottom:1px solid var(--line);padding-block:10px;z-index:2;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;gap:4px 16px}
+#save{color:var(--muted)}#save.err{color:var(--fail)}
+.t{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:8px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 8px}
+.t b{color:var(--accent);font-variant-numeric:tabular-nums}
+.exp{color:var(--muted)}
+.ctl{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+button{font:600 13px Inter,sans-serif;border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:7px;padding:6px 14px;cursor:pointer}
+button.p[aria-pressed="true"]{background:var(--pass);border-color:var(--pass);color:var(--on)}
+button.f[aria-pressed="true"]{background:var(--fail);border-color:var(--fail);color:var(--on)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input{flex:1 1 200px;min-width:0;font:inherit;font-size:13px;padding:6px 9px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+button:disabled,input:disabled{opacity:.5;cursor:default}
+</style>
+<main>
+<h1>Clip Editor: phase E tests</h1>
+<p>Extras: shapes, stickers, green screen and background removal, caption translation and the template gallery. Mark each Pass or Fail and note what you saw.</p>
+<p>Switch first: <code>git fetch origin && git checkout claude/clip-editor-phase-e</code>, then <code>python clip_editor.py</code>. Use an edit with captions, a hook and a reaction laid over the video.</p>
+<div id="bar"><span id="tally"></span><span id="save" role="status">Loading your saved marks…</span></div>
+<div id="list"></div>
+</main>
+<script>
+// Ids are the saved keys: never renumber an existing one.
+const GROUPS=[
+["E1: shapes (Export tab, Shape)","",[
+["E.1","Pick 1:1, then 4:5, then 16:9 and watch My cut each time","My cut takes that shape; captions and hook fit and are readable"],
+["E.2","In 16:9, set a moment's framing to Whole picture, blurred behind","The whole tall picture shows with a blurred background"],
+["E.3","Press Export in several shapes…, tick three shapes, Export","Three videos in Ready to post, each the right size, with the shape in its name"],
+["E.4","Undo the shape change","Back to 9:16"]]],
+["E2: stickers (Hook and text tab, Stickers)","Watch My cut.",[
+["E.5","Pick each group and look at the stickers","Labels, speech bubbles and badges show as small pictures"],
+["E.6","Click a sticker, stop My cut, press Add here","The sticker shows there for the seconds set, and is listed"],
+["E.7","Press Place on video, drag the sticker and its corner","It moves and resizes; Done shows it there in My cut"],
+["E.8","Add your own PNG or GIF sticker","It is added under mine and can be used; a GIF moves"],
+["E.9","Move the moment the sticker is on, then Delete the sticker and Undo","It follows its moment; it goes and comes back"]]],
+["E3: green screen and background (Reactions tab)","Add a reaction laid over the video (full screen or corner) first.",[
+["E.10","Pick the reaction, choose Green screen on a green-screen clip","The green goes and your video shows behind"],
+["E.11","Change the colour and Strength","More or less of the colour goes"],
+["E.12","Choose Remove the background on a reaction of a person","It asks to download a 250 KB model once, then works it out with a progress bar and Stop"],
+["E.13","Watch My cut","Only the person shows over your video (edges may be a little rough)"],
+["E.14","Choose As it is","The reaction shows normally again"]]],
+["E4: translation (Captions tab, Translate)","Make captions first.",[
+["E.15","Pick Swahili and press Translate","Claude translates; Show switches to Both and the translation shows under each caption"],
+["E.16","Set Show to Translation only, then Original only","Only the translated words, then only yours"],
+["E.17","Change the words of a caption","The note says one is out of date; that caption shows without translation until you translate again"],
+["E.18","Export","The folder has captions.srt and captions.Swahili.srt"]]],
+["E5: template gallery (Check tab)","",[
+["E.19","Press Template gallery…, then Save this edit as a template…, give a name","It appears with a small picture"],
+["E.20","Open another edit, open the gallery and press Apply","That edit gets the look (captions, colour, transitions, shape, music…); Undo takes it off"],
+["E.21","Press Delete on a template","It goes from the gallery"]]],
+["Export and old edits","",[
+["E.22","Open an edit made before this change and export it","It is 9:16 and looks the same as before"]]]
+];
+
+const list=document.getElementById('list'),save=document.getElementById('save'),tally=document.getElementById('tally');
+const rows={},state={},queue={};
+let db=null;
+const say=(t,err)=>{save.textContent=t;save.className=err?'err':''};
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e};
+for(const [name,about,tests] of GROUPS){
+  list.append(el('h2','',name),el('p','',about));
+  for(const [num,act,exp] of tests){
+    const id='p'+num.replace('.','-');
+    state[id]={status:'',note:''};
+    const box=el('div','t'),body=el('div'),ctl=el('div','ctl');
+    body.append(el('div','',act),el('div','exp','Pass if: '+exp));
+    const p=el('button','p','Pass'),f=el('button','f','Fail'),note=el('input');
+    note.id='note-'+id;note.placeholder='What did you see?';note.setAttribute('aria-label','Note for test '+num);
+    for(const [b,v] of [[p,'pass'],[f,'fail']]){b.type='button';b.disabled=true;b.onclick=()=>{state[id].status=state[id].status===v?'':v;paint(id);write(id)}}
+    note.disabled=true;note.onchange=()=>{state[id].note=note.value;write(id)};
+    ctl.append(p,f,note);box.append(el('b','',num),body,ctl);list.append(box);
+    rows[id]={p,f,note};
+  }
+}
+function paint(id){
+  const r=rows[id],s=state[id];
+  r.p.setAttribute('aria-pressed',s.status==='pass');r.f.setAttribute('aria-pressed',s.status==='fail');
+  if(document.activeElement!==r.note)r.note.value=s.note;
+  const all=Object.values(state),pass=all.filter(x=>x.status==='pass').length,fail=all.filter(x=>x.status==='fail').length;
+  tally.textContent=`${pass} passed · ${fail} failed · ${all.length-pass-fail} to do`;
+}
+function write(id){
+  say('Saving…');
+  const data={status:state[id].status,note:state[id].note,at:Date.now()};
+  queue[id]=(queue[id]||Promise.resolve()).then(()=>db.collection('results').doc(id).set(data))
+    .then(()=>say('Saved'),e=>say('Not saved ('+((e&&e.code)||'unknown')+'). Mark it again, or tell Claude in the terminal.',true));
+}
+Object.keys(rows).forEach(paint);
+(async()=>{
+  const timer=setTimeout(()=>say('Saved marks did not load. Open this page signed in to claude.ai.',true),10000);
+  try{db=await claude.use('db')}catch(e){}
+  if(!db){clearTimeout(timer);say('Marks cannot be saved in this view. Open this page signed in to claude.ai.',true);return}
+  db.collection('results').onSnapshot(snap=>{
+    clearTimeout(timer);
+    snap.docs.forEach(d=>{if(state[d.id]){const v=d.data();state[d.id]={status:v.status||'',note:v.note||''};paint(d.id)}});
+    Object.values(rows).forEach(r=>r.p.disabled=r.f.disabled=r.note.disabled=false);
+    say('Saved');
+  },e=>{clearTimeout(timer);say('Could not load your marks ('+((e&&e.code)||'unknown')+').',true)});
+})();
+</script>

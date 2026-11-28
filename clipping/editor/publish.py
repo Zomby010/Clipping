@@ -21,6 +21,7 @@ import textwrap
 
 from clipping import library
 from clipping.editor import captions as C
+from clipping.editor import project as P
 from clipping.editor import styles as S
 
 TITLE_LIMIT = 100
@@ -87,12 +88,13 @@ def fit_cover(path: str, size: tuple[int, int] = (1080, 1920)):
 
 
 def make_cover(video_path: str, out_jpg: str, seconds: float, title: str = "",
-               font_path: str | None = None, picture: str | None = None) -> str:
+               font_path: str | None = None, picture: str | None = None,
+               size: tuple[int, int] = (1080, 1920)) -> str:
     """A 1080x1920 JPG of the frame at ``seconds`` (or of ``picture``), with
     ``title`` on it if given."""
     from PIL import Image, ImageDraw, ImageFont
     if picture:
-        img = fit_cover(picture)
+        img = fit_cover(picture, size)
     else:
         with tempfile.TemporaryDirectory(prefix="clipedit_cover_") as tmp:
             png = os.path.join(tmp, "frame.png")
@@ -120,6 +122,12 @@ def make_cover(video_path: str, out_jpg: str, seconds: float, title: str = "",
     return out_jpg
 
 
+def _shape_size(project) -> tuple[int, int]:
+    """The export's size, so your own cover picture takes the video's shape (phase E)."""
+    from clipping.editor import render
+    return render.SHAPES[render.shape_of(project)]
+
+
 def write_extras(project, folder: str, video_path: str, fonts: dict | None = None) -> list[str]:
     """Write cover.jpg, captions.srt (when there are captions) and YouTube.txt."""
     written = []
@@ -127,7 +135,7 @@ def write_extras(project, folder: str, video_path: str, fonts: dict | None = Non
         fonts = S.ensure_fonts()
     cover = os.path.join(folder, "cover.jpg")
     make_cover(video_path, cover, cover_time(project), (project.cover or {}).get("title", ""),
-               fonts.get(S.COVER_FONT), cover_picture_path(project))
+               fonts.get(S.COVER_FONT), cover_picture_path(project), _shape_size(project))
     written.append(cover)
     lines = C.srt_lines(project)
     if lines:
@@ -135,6 +143,14 @@ def write_extras(project, folder: str, video_path: str, fonts: dict | None = Non
         with open(srt, "w", encoding="utf-8") as f:
             f.write(library._load_captions_export().to_srt(lines))
         written.append(srt)
+    from clipping.editor import translate   # phase E: the translated captions, as their own file
+    other = translate.srt_lines(project)
+    if other:
+        lang = P.safe_name(translate.language(project) or "translation")
+        srt2 = os.path.join(folder, f"captions.{lang}.srt")
+        with open(srt2, "w", encoding="utf-8") as f:
+            f.write(library._load_captions_export().to_srt(other))
+        written.append(srt2)
     txt = os.path.join(folder, "YouTube.txt")
     with open(txt, "w", encoding="utf-8") as f:
         f.write(upload_text(project))

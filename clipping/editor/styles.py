@@ -159,3 +159,10 @@ def emoji_font() -> str | None:
 
 EMOJI_HELP = ("Emoji need a colour emoji font. On Ubuntu run:  sudo apt install fonts-noto-color-emoji  "
               "then export again. Until then the text shows without the emoji.")
+
+
+def text_scale(w: int, h: int) -> float:
+    """How big text is drawn on a w x h video, against the 1080 x 1920 sizes above.
+    For 9:16 this is exactly h / 1920 as before; other shapes (phase E) keep the
+    same area, so a 16:9 or square video gets text of a similar size."""
+    return ((w * h) / (1080 * 1920)) ** 0.5

@@ -47,7 +47,7 @@ LOGOS_DIR = os.path.join(ASSETS_DIR, "logos")
 
 AUDIO_EXTS = (".wav", ".mp3", ".ogg", ".m4a", ".flac", ".opus")
 VIDEO_EXTS = (".mp4", ".mov", ".webm", ".mkv", ".m4v")
-ANCHORED = ("reaction", "arrow", "circle", "effect")   # effect: phase D
+ANCHORED = ("reaction", "arrow", "circle", "effect", "sticker")   # effect: phase D, sticker: phase E
 REACTION_EXTS = VIDEO_EXTS + (".gif", ".jpg", ".jpeg", ".png", ".webp")
 
 REACTION_STYLES = (("cutaway", "Full screen (cut-away)"), ("corner", "Small box in a corner"))
@@ -299,6 +299,38 @@ def reaction_rect(item: dict, w: int, h: int) -> tuple[int, int, int, int]:
     return corner_rect(item.get("position", "top-left"), w, h)
 
 
+def picture_size(path: str) -> tuple[int, int]:
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            return im.size
+    except Exception:
+        return (1, 1)
+
+
+def sticker_rect(item: dict, w: int, h: int) -> tuple[int, int, int, int]:
+    """(x, y, width, height) of a sticker centred on its x, y (fractions), ``size`` of the width."""
+    pw, ph = picture_size(item.get("path", ""))
+    sw = max(8, int(float(item.get("size", 0.3)) * w) // 2 * 2)
+    sh = max(8, int(sw * ph / max(1, pw)) // 2 * 2)
+    cx, cy = float(item.get("x", 0.5)) * w, float(item.get("y", 0.4)) * h
+    x = int(min(max(0, cx - sw / 2), w - sw))
+    y = int(min(max(0, cy - sh / 2), h - sh))
+    return x, y, sw, sh
+
+
+def add_sticker(project, path: str, edit_time: float, x: float = 0.5, y: float = 0.4, size: float = 0.3,
+                length: float = 2.0) -> dict:
+    """A sticker at ``edit_time`` that stays with its moment (phase E)."""
+    seg_id, src_time = anchor_at(project, edit_time)
+    item = {"id": _new_id("stk"), "type": "sticker", "path": os.path.abspath(path), "x": float(x), "y": float(y),
+            "size": min(0.9, max(0.05, float(size))), "length": min(10.0, max(0.3, float(length))),
+            "segment_id": seg_id, "src_time": src_time}
+    project.overlays.append(item)
+    refresh(project)
+    return item
+
+
 def rounded_mask(size: tuple[int, int], out_png: str, radius_frac: float = 0.12) -> str:
     from PIL import Image, ImageDraw
     img = Image.new("L", size, 0)
@@ -393,6 +425,20 @@ class ReactionClip:
     rect: tuple[int, int, int, int] | None = None   # corner only
     mask_png: str | None = None
     border_png: str | None = None
+    key: str = ""            # phase E: green screen (an ffmpeg chromakey filter)
+    cutout: str = ""         # phase E: background removed (a black and white mask video)
+
+
+@dataclass
+class Sticker:
+    """A sticker (picture or GIF) laid over the video (phase E)."""
+    path: str
+    x: int
+    y: int
+    w: int
+    h: int
+    start: float
+    end: float
 
 
 @dataclass
@@ -400,6 +446,7 @@ class VisualLayers:
     cutaways: list[ReactionClip] = field(default_factory=list)
     corners: list[ReactionClip] = field(default_factory=list)
     marks: list[Picture] = field(default_factory=list)
+    stickers: list[Sticker] = field(default_factory=list)
     logo: Picture | None = None
     warnings: list[str] = field(default_factory=list)
 
@@ -426,11 +473,17 @@ def prepare(project, w: int, h: int, workdir: str) -> VisualLayers:
             continue
         clip = ReactionClip(o["path"], o.get("style", "cutaway"), float(o["start"]), float(o["end"]),
                             float(o.get("gain", 0.9)), _has_audio(o["path"]))
+        from clipping.editor import cutout   # phase E: green screen or background removed
+        clip.key = cutout.chromakey_filter(o)
+        clip.cutout = "" if clip.key else (cutout.ready_mask(project, o) or "")
+        if o.get("cutout") and not clip.key and not clip.cutout:
+            out.warnings.append("A reaction's background removal isn't worked out yet; it shows with its background.")
         if clip.style == "corner":
             x, y, bw, bh = reaction_rect(o, w, h)
             clip.rect = (x, y, bw, bh)
-            clip.mask_png = rounded_mask((bw, bh), os.path.join(workdir, f"mask{n}.png"))
-            if o.get("border", True):
+            if not (clip.key or clip.cutout):      # a cut-out person needs no rounded box
+                clip.mask_png = rounded_mask((bw, bh), os.path.join(workdir, f"mask{n}.png"))
+            if o.get("border", True) and not (clip.key or clip.cutout):
                 clip.border_png = rounded_border((bw, bh), os.path.join(workdir, f"border{n}.png"),
                                                  max(2, bw // 45))
             out.corners.append(clip)
@@ -441,6 +494,12 @@ def prepare(project, w: int, h: int, workdir: str) -> VisualLayers:
         x, y = mark_xy(o, w, h, side)
         from clipping.editor import motion
         out.marks.append(Picture(png, x, y, float(o["start"]), float(o["end"]), motion.opacity_expression(o)))
+    for o in anchored(project, "sticker"):      # phase E
+        if not os.path.exists(o.get("path", "")):
+            out.warnings.append(f"A sticker is missing: {o.get('path')}")
+            continue
+        x, y, sw, sh = sticker_rect(o, w, h)
+        out.stickers.append(Sticker(o["path"], x, y, sw, sh, float(o["start"]), float(o["end"])))
     logo = project.logo or {}
     if logo.get("path"):
         if os.path.exists(logo["path"]):

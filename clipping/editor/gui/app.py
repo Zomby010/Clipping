@@ -45,6 +45,7 @@ from clipping.editor.gui.review_panels import ReviewPanelsMixin
 from clipping.editor.gui.reaction_panels import ReactionPanelsMixin
 from clipping.editor.gui.sound_panels import SoundPanelsMixin
 from clipping.editor.gui.text_panels import ScrollPage, TextPanelsMixin
+from clipping.editor.gui.extras_panels import ExtrasPanelsMixin
 from clipping.editor.gui.look_panels import LookPanelsMixin
 from clipping.editor.gui.motion_panels import MotionPanelsMixin
 from clipping.editor.gui.place_panel import PlacePanelMixin
@@ -112,7 +113,7 @@ def ui_font(root) -> tuple[str, int]:
     return (family, 10)
 
 
-class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin, MotionPanelsMixin, TextPanelsMixin, StoryPanelsMixin, ReactionPanelsMixin, SoundPanelsMixin, ReviewPanelsMixin, PlatformPanelsMixin):
+class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin, MotionPanelsMixin, ExtrasPanelsMixin, TextPanelsMixin, StoryPanelsMixin, ReactionPanelsMixin, SoundPanelsMixin, ReviewPanelsMixin, PlatformPanelsMixin):
     APP_NAME = APP_NAME
     COLORS = COLORS
 
@@ -454,6 +455,11 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         self._build_sound_page(self.sound_tab.inner)
         self._build_sound_tools(self.sound_tab.inner)      # phase C
         self._build_effects(self.react_tab.inner)          # phase D
+        self._build_keying(self.react_tab.inner)           # phase E
+        self._build_stickers(self.text_tab.inner)          # phase E
+        self._build_translate(self.captions_tab.inner)     # phase E
+        self._build_shape(self.export_tab.inner)           # phase E
+        self._build_gallery_button(self.check_tab.inner)   # phase E
         self._build_voice_effect(self.voice_tab.inner)     # phase C
         self._build_audio_export(self.export_tab.inner)    # phase C
         self._build_reactions_page(self.react_tab.inner)
@@ -651,6 +657,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
             self._refresh_sound_page()
             self._refresh_sound_tools()     # phase C
             self._refresh_effects()         # phase D
+            self._refresh_extras()          # phase E
             self._refresh_reactions_page()
             self._refresh_check_page()
             self._refresh_platform_section()

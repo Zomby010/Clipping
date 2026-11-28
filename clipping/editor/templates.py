@@ -96,3 +96,115 @@ def apply(project, template: dict, new_edit: bool = False) -> None:
         up["description_footer"] = template["description_footer"]
     if mode in P.FRAMING_MODES:
         project.defaults = {**(project.defaults or {}), "framing": mode}
+
+
+# ================================================================ phase E: template gallery
+# Named templates you save from any edit and apply to any other, each with a
+# small picture: My Edits/Templates/Gallery/<name>.json and <name>.jpg.
+# They hold everything a channel template holds, plus the newer looks:
+# shape, colour, how moments join, voice effect and noise reduction.
+GALLERY = "Gallery"
+
+
+def gallery_dir(edits_root: str) -> str:
+    return os.path.join(edits_root, FOLDER, GALLERY)
+
+
+def full_from_project(project) -> dict:
+    data = from_project(project)
+    own = [s for s in project.segments if not (s.reaction or s.freeze)]
+    first_join = next((s for s in project.segments[1:] if (s.join or "cut") != "cut" and not s.split_here), None)
+    hook = project.hook or {}
+    data.update({
+        "shape": getattr(project, "shape", "9:16") or "9:16",
+        "look": copy.deepcopy((project.defaults or {}).get("look") or (own[0].look if own else {}) or {}),
+        "join": {"kind": first_join.join, "seconds": first_join.join_seconds} if first_join else {},
+        "hook_look": {k: hook[k] for k in ("anim", "box", "box_color", "x", "y", "scale") if k in hook},
+        "voice_effect": (project.voices or {}).get("effect", ""),
+        "mic_denoise": (project.voices or {}).get("mic_denoise", ""),
+        "denoise": own[0].denoise if own else "",
+    })
+    return data
+
+
+def save_named(project, edits_root: str, name: str, picture: str | None = None) -> str:
+    """Save this edit's look as a named template (a picture is optional)."""
+    name = P.safe_name(name, 40)
+    folder = gallery_dir(edits_root)
+    os.makedirs(folder, exist_ok=True)
+    target = os.path.join(folder, f"{name}.json")
+    data = full_from_project(project)
+    data["name"] = name
+    tmp = target + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, target)
+    if picture and os.path.exists(picture):
+        from PIL import Image
+        with Image.open(picture) as im:
+            im = im.convert("RGB")
+            im.thumbnail((160, 284))
+            im.save(os.path.join(folder, f"{name}.jpg"), quality=85)
+    return target
+
+
+def gallery(edits_root: str) -> list[dict]:
+    """[{"name", "path", "picture", "data"}] newest first."""
+    folder = gallery_dir(edits_root)
+    out = []
+    if os.path.isdir(folder):
+        for f in os.listdir(folder):
+            if not f.endswith(".json"):
+                continue
+            path = os.path.join(folder, f)
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    data = json.load(fh)
+            except (OSError, ValueError):
+                continue
+            pic = path[:-5] + ".jpg"
+            out.append({"name": data.get("name") or f[:-5], "path": path,
+                        "picture": pic if os.path.exists(pic) else None, "data": data,
+                        "at": os.path.getmtime(path)})
+    out.sort(key=lambda t: t["at"], reverse=True)
+    return out
+
+
+def delete_named(path: str) -> None:
+    for p in (path, path[:-5] + ".jpg", path[:-5] + ".png"):
+        try:
+            os.unlink(p)
+        except OSError:
+            pass
+
+
+def apply_full(project, data: dict) -> None:
+    """Use a gallery template: the channel template parts, then the newer looks."""
+    apply(project, data)
+    if data.get("shape"):
+        project.shape = data["shape"]
+    look = data.get("look") or {}
+    for seg in project.segments:
+        if not seg.reaction:
+            seg.look = copy.deepcopy(look)
+    defaults = dict(project.defaults or {})
+    if look:
+        defaults["look"] = copy.deepcopy(look)
+    else:
+        defaults.pop("look", None)
+    project.defaults = defaults
+    join = data.get("join") or {}
+    for seg in project.segments[1:]:
+        if seg.split_here or seg.freeze:
+            continue
+        seg.join = join.get("kind", "cut") if join else "cut"
+        seg.join_seconds = float(join.get("seconds", 0.5)) if join else seg.join_seconds
+    if data.get("hook_look") and (project.hook or {}).get("text"):
+        project.hook.update(copy.deepcopy(data["hook_look"]))
+    voices = dict(project.voices or {})
+    voices["effect"] = data.get("voice_effect", "")
+    voices["mic_denoise"] = data.get("mic_denoise", "")
+    project.voices = voices
+    for seg in project.segments:
+        if not seg.freeze:
+            seg.denoise = data.get("denoise", "")
