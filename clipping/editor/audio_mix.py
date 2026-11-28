@@ -311,6 +311,12 @@ def build(project, total: float, next_input: int, reactions: list[tuple[int, "O.
 
     tail = []
     target = loudness_target(project)
+    # Nothing to hear at all (videos without sound, or muted, and no voice, music or
+    # effects): evening out the loudness of pure silence gives NaN and the export fails.
+    anything = (has_original_sound(project) or voices or (m and os.path.exists(m["path"]))
+                or O.visible_sfx(project) or any(r.has_audio and r.gain > 0 for _i, r in reactions))
+    if target is not None and not anything:
+        target = None
     if target is not None:
         quieter = max([float(v.get("gain", 1.0)) for v in voices], default=1.0)
         alone = voices and not (m or O.visible_sfx(project) or reactions) and not has_original_sound(project)
