@@ -108,6 +108,10 @@ def audio_filter(seg: Segment, src: Source, index: int, label_out: str,
     if src.has_audio:
         chain = [f"[{index}:a]aresample=48000", "aformat=sample_fmts=fltp:channel_layouts=stereo",
                  "asetpts=PTS-STARTPTS", *tempo]
+        if getattr(seg, "denoise", ""):          # phase C: noise reduction
+            from clipping.editor import sound
+            if sound.denoise_filter(seg.denoise):
+                chain.append(sound.denoise_filter(seg.denoise))
         # --- phase 3: voice --- the moment's own sound: quieter, muted, or without the talking
         if remove_talking and level > 0:
             chain.append(remove_talking)
@@ -481,7 +485,7 @@ def _voices(project: Project, folder: str | None = None) -> list[dict]:
 def edit_fingerprint(project: Project, q: Quality, voices: "list[dict] | None" = None) -> str:
     data = {
         # --- phase 3: voice --- which voice files, where, how loud, and the mode (it sets the dip)
-        "voices": [[v["path"], v["start"], v["end"], v["gain"],
+        "voices": [[v["path"], v["start"], v["end"], v["gain"], v.get("filters", ""),
                     os.path.getmtime(v["path"]) if os.path.exists(v["path"]) else 0] for v in voices or []],
         "mode": project.mode, "talk_cut": (project.voices or {}).get("remove_talking") or "",
         # --- end phase 3 ---

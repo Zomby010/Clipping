@@ -393,6 +393,8 @@ class StoryPanelsMixin:
         lid = self._selected_line_id()
         if not lid:
             return
+        if hasattr(self, "effect_var"):     # phase C: show the picked line's voice effect
+            self._refresh_sound_tools()
         try:
             ln = S.find(self.project, lid)
         except KeyError:

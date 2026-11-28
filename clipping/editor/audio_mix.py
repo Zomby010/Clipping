@@ -254,7 +254,8 @@ def build(project, total: float, next_input: int, reactions: list[tuple[int, "O.
     for n, v in enumerate(voices):
         args += ["-i", v["path"]]
         gain = min(1.0, float(v.get("gain", 1.0)))
-        parts.append(f"[{k}:a]{FMT},volume={_num(gain)},"
+        effect = f"{v['filters']}," if v.get("filters") else ""   # phase C: voice effect, mic clean-up
+        parts.append(f"[{k}:a]{FMT},{effect}volume={_num(gain)},"
                      f"{_delay(float(v['start']))},{_fit(total)}[a_vo{n}]")
         streams.append(f"a_vo{n}")
         k += 1
