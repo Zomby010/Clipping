@@ -47,7 +47,7 @@ LOGOS_DIR = os.path.join(ASSETS_DIR, "logos")
 
 AUDIO_EXTS = (".wav", ".mp3", ".ogg", ".m4a", ".flac", ".opus")
 VIDEO_EXTS = (".mp4", ".mov", ".webm", ".mkv", ".m4v")
-ANCHORED = ("reaction", "arrow", "circle")
+ANCHORED = ("reaction", "arrow", "circle", "effect")   # effect: phase D
 REACTION_EXTS = VIDEO_EXTS + (".gif", ".jpg", ".jpeg", ".png", ".webp")
 
 REACTION_STYLES = (("cutaway", "Full screen (cut-away)"), ("corner", "Small box in a corner"))
@@ -379,6 +379,7 @@ class Picture:
     y: int
     start: float
     end: float | None = None   # None = the whole video
+    alpha: str = ""            # phase D: opacity over time (an expression in T), "" = solid
 
 
 @dataclass
@@ -438,7 +439,8 @@ def prepare(project, w: int, h: int, workdir: str) -> VisualLayers:
     for n, o in enumerate(anchored(project, ("arrow", "circle"))):
         png, side, _ = mark_png(o, w, os.path.join(workdir, f"mark{n}.png"))
         x, y = mark_xy(o, w, h, side)
-        out.marks.append(Picture(png, x, y, float(o["start"]), float(o["end"])))
+        from clipping.editor import motion
+        out.marks.append(Picture(png, x, y, float(o["start"]), float(o["end"]), motion.opacity_expression(o)))
     logo = project.logo or {}
     if logo.get("path"):
         if os.path.exists(logo["path"]):
@@ -451,7 +453,8 @@ def prepare(project, w: int, h: int, workdir: str) -> VisualLayers:
                 im.putalpha(im.getchannel("A").point(lambda a: int(a * alpha)))
                 png = os.path.join(workdir, "logo.png")
                 im.save(png)
-            out.logo = Picture(png, x, y, 0.0, None)
+            from clipping.editor import motion
+            out.logo = Picture(png, x, y, 0.0, None, motion.opacity_expression(logo))
         else:
             out.warnings.append(f"The channel logo can't be found: {logo['path']}")
     return out

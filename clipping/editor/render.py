@@ -79,12 +79,28 @@ def atempo_chain(speed: float) -> list[str]:
     return [f"atempo={_num(s)}" for s in steps]
 
 
-def video_filter(seg: Segment, src: Source, q: Quality, label_in: str, label_out: str) -> str:
-    """Filter chain that turns one moment into a 9:16 piece of size q."""
+ROTATE = {90: "transpose=1,", 180: "hflip,vflip,", 270: "transpose=2,"}
+FLIP = {"h": "hflip,", "v": "vflip,", "hv": "hflip,vflip,"}
+
+
+def video_filter(seg: Segment, src: Source, q: Quality, label_in: str, label_out: str,
+                 pre: str = "", speed: float | None = None, rotated: bool = False) -> str:
+    """Filter chain that turns one moment into a 9:16 piece of size q.
+    Phase D: ``pre`` runs first on the raw frames (stabilising); ``speed`` set
+    means the speed was already changed (a ramp); ``rotated`` that the turn was
+    already done."""
     W, H = q.width, q.height
-    speed = seg.speed or 1.0
-    head = f"{label_in}setpts=(PTS-STARTPTS)/{_num(speed)}"
-    tail = f"{looks.filter_chain(seg.look)}fps={q.fps},format=yuv420p,setsar=1{label_out}"   # phase B: colour
+    speed = (seg.speed or 1.0) if speed is None else speed
+    turn = ROTATE.get(int(getattr(seg, "rotate", 0) or 0), "")
+    sw, sh = src.width, src.height
+    if turn and int(seg.rotate) in (90, 270):
+        sw, sh = sh, sw
+    if rotated:
+        turn = ""
+    back = "reverse," if getattr(seg, "reverse", False) else ""
+    head = f"{label_in}{pre}{turn}{back}setpts=(PTS-STARTPTS)/{_num(speed)}"
+    flip = FLIP.get(getattr(seg, "flip", "") or "", "")
+    tail = f"{flip}{looks.filter_chain(seg.look)}fps={q.fps},format=yuv420p,setsar=1{label_out}"   # phase B: colour
     fr = seg.framing
     if fr.mode == "fit_blur":
         bw, bh = max(2, (W // 8) // 2 * 2), max(2, (H // 8) // 2 * 2)
@@ -97,17 +113,33 @@ def video_filter(seg: Segment, src: Source, q: Quality, label_in: str, label_out
             f"[fg_{tag}]scale={zoomed_w}:-2,crop='min(iw,{W})':'min(ih,{H})'[fgs_{tag}];"
             f"[bgs_{tag}][fgs_{tag}]overlay=(W-w)/2:(H-h)/2,{tail}"
         )
-    cw, ch, x, y = framing.crop_box(src.width, src.height, fr.centre(), fr.zoom, W, H)
+    from clipping.editor import motion
+    if motion.has_motion_keys(seg):       # phase D: zoom and position that change over time
+        cx, cy = fr.centre()
+        z = motion.piecewise(motion.sorted_keys(seg, "zoom")) or _num(max(1.0, fr.zoom or 1.0))
+        x = motion.piecewise(motion.sorted_keys(seg, "x")) or _num(cx)
+        y = motion.piecewise(motion.sorted_keys(seg, "y")) or _num(cy)
+        cw, ch, _x, _y = framing.crop_box(sw, sh, (0.5, 0.5), 1.0, W, H)
+        return (f"{head},scale=w='trunc(iw*max(1,{z})/2)*2':h='trunc(ih*max(1,{z})/2)*2':eval=frame,"
+                f"crop=w={cw}:h={ch}:x='clip(iw*({x})-ow/2,0,iw-ow)':y='clip(ih*({y})-oh/2,0,ih-oh)',"
+                f"scale={W}:{H}:flags=bicubic,{tail}")
+    cw, ch, x, y = framing.crop_box(sw, sh, fr.centre(), fr.zoom, W, H)
     return f"{head},crop={cw}:{ch}:{x}:{y},scale={W}:{H}:flags=bicubic,{tail}"
 
 
 def audio_filter(seg: Segment, src: Source, index: int, label_out: str,
-                 level: float = 1.0, remove_talking: str = "") -> str:
+                 level: float = 1.0, remove_talking: str = "", source: str | None = None) -> str:
+    """The moment's own sound. ``source`` (phase D) is a label whose speed was
+    already changed (a speed ramp)."""
     length = seg.length
-    tempo = atempo_chain(seg.speed)
     if src.has_audio:
-        chain = [f"[{index}:a]aresample=48000", "aformat=sample_fmts=fltp:channel_layouts=stereo",
-                 "asetpts=PTS-STARTPTS", *tempo]
+        if source is None:
+            chain = [f"[{index}:a]aresample=48000", "aformat=sample_fmts=fltp:channel_layouts=stereo",
+                     "asetpts=PTS-STARTPTS", *atempo_chain(seg.speed)]
+        else:
+            chain = [f"{source}anull"]
+        if getattr(seg, "reverse", False):     # phase D
+            chain.append("areverse")
         if getattr(seg, "denoise", ""):          # phase C: noise reduction
             from clipping.editor import sound
             if sound.denoise_filter(seg.denoise):
@@ -118,6 +150,10 @@ def audio_filter(seg: Segment, src: Source, index: int, label_out: str,
         if abs(level - 1.0) > 1e-6:
             chain.append(f"volume={_num(max(0.0, level))}")
         # --- end phase 3 ---
+        from clipping.editor import motion
+        vol = motion.piecewise(motion.sorted_keys(seg, "volume"))   # phase D: volume keyframes
+        if vol:
+            chain.append(f"volume='max(0,{vol})':eval=frame")
     else:
         chain = ["anullsrc=r=48000:cl=stereo"]
     chain += ["apad", f"atrim=0:{_num(length)}", "asetpts=PTS-STARTPTS"]
@@ -218,6 +254,11 @@ def build_command(project: Project, out_path: str, q: Quality = EXPORT,
     else:
         k = 1
     last = "vcat"
+    from clipping.editor import motion
+    fx = motion.effect_filters(project, q.width, q.height)      # phase D: shake, glitch, blur, flash, zoom
+    if fx:
+        parts.append(f"[vcat]{','.join(fx)}[vfx]")
+        last = "vfx"
     reaction_inputs = []
     # --- phase 4: reactions, arrows and circles, logo (under the text) ---
     if visuals is not None:
@@ -251,13 +292,26 @@ def build_command(project: Project, out_path: str, q: Quality = EXPORT,
                              f"enable='between(t,{_num(r.start)},{_num(r.end)})'[vbor{j}]")
                 last, k = f"vbor{j}", k + 1
         for j, mark in enumerate(visuals.marks):
-            cmd += ["-i", mark.png]
-            parts.append(f"[{last}][{k}:v]overlay=x={mark.x}:y={mark.y}:eof_action=repeat:"
-                         f"enable='between(t,{_num(mark.start)},{_num(mark.end)})'[vmk{j}]")
+            if mark.alpha:       # phase D: fades by its opacity keyframes
+                cmd += ["-loop", "1", "-framerate", str(q.fps), "-t", _num(mark.end - mark.start), "-i", mark.png]
+                parts.append(f"[{k}:v]format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':"
+                             f"a='alpha(X,Y)*clip({mark.alpha},0,1)',setpts=PTS-STARTPTS+{_num(mark.start)}/TB[mka{j}]")
+                parts.append(f"[{last}][mka{j}]overlay=x={mark.x}:y={mark.y}:eof_action=pass:"
+                             f"enable='between(t,{_num(mark.start)},{_num(mark.end)})'[vmk{j}]")
+            else:
+                cmd += ["-i", mark.png]
+                parts.append(f"[{last}][{k}:v]overlay=x={mark.x}:y={mark.y}:eof_action=repeat:"
+                             f"enable='between(t,{_num(mark.start)},{_num(mark.end)})'[vmk{j}]")
             last, k = f"vmk{j}", k + 1
         if visuals.logo is not None:
-            cmd += ["-i", visuals.logo.png]
-            parts.append(f"[{last}][{k}:v]overlay=x={visuals.logo.x}:y={visuals.logo.y}:eof_action=repeat[vlogo]")
+            if visuals.logo.alpha:
+                cmd += ["-loop", "1", "-framerate", str(q.fps), "-t", _num(project.total_length), "-i", visuals.logo.png]
+                parts.append(f"[{k}:v]format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':"
+                             f"a='alpha(X,Y)*clip({visuals.logo.alpha},0,1)'[logoa]")
+                parts.append(f"[{last}][logoa]overlay=x={visuals.logo.x}:y={visuals.logo.y}:eof_action=pass[vlogo]")
+            else:
+                cmd += ["-i", visuals.logo.png]
+                parts.append(f"[{last}][{k}:v]overlay=x={visuals.logo.x}:y={visuals.logo.y}:eof_action=repeat[vlogo]")
             last, k = "vlogo", k + 1
     extra_in, text_parts, last, k = _text_filters(layers, last, k)
     cmd += extra_in
@@ -349,9 +403,35 @@ def segment_filters(project: Project, seg: Segment, q: Quality, i: int) -> list[
                 f"[fzv{i}]tpad=stop_mode=clone:stop_duration={hold},trim=duration={hold},"
                 f"setpts=PTS-STARTPTS[v{i}]",
                 f"anullsrc=r=48000:cl=stereo,atrim=0:{hold},asetpts=PTS-STARTPTS[a{i}]"]
-    return [video_filter(seg, src, q, f"[{i}:v]", f"[v{i}]"),
-            audio_filter(seg, src, i, f"[a{i}]", level=original_level(project, seg),
-                         remove_talking="" if seg.reaction else talk_cut)]
+    from clipping.editor import motion
+    pre = motion.stab_filter(project, seg)          # phase D: steadied
+    steps = TL.ramp_steps(seg)
+    level = original_level(project, seg)
+    talk = "" if seg.reaction else talk_cut
+    if len(steps) == 1:
+        return [video_filter(seg, src, q, f"[{i}:v]", f"[v{i}]", pre=pre),
+                audio_filter(seg, src, i, f"[a{i}]", level=level, remove_talking=talk)]
+    # phase D: a speed ramp, played as small steps of different speeds, joined
+    n = len(steps)
+    turn = ROTATE.get(int(seg.rotate or 0), "")
+    parts = [f"[{i}:v]{pre}{turn}split={n}" + "".join(f"[rs{i}_{k}]" for k in range(n))]
+    for k, (a, b, sp) in enumerate(steps):
+        parts.append(f"[rs{i}_{k}]trim=start={_num(a - seg.source_in)}:end={_num(b - seg.source_in)},"
+                     f"setpts=(PTS-STARTPTS)/{_num(sp)}[rt{i}_{k}]")
+    parts.append("".join(f"[rt{i}_{k}]" for k in range(n)) + f"concat=n={n}:v=1:a=0[rv{i}]")
+    parts.append(video_filter(seg, src, q, f"[rv{i}]", f"[v{i}]", speed=1.0, rotated=True))
+    if src.has_audio:
+        parts.append(f"[{i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
+                     f"asetpts=PTS-STARTPTS,asplit={n}" + "".join(f"[ras{i}_{k}]" for k in range(n)))
+        for k, (a, b, sp) in enumerate(steps):
+            tempo = ",".join(atempo_chain(sp)) or "anull"
+            parts.append(f"[ras{i}_{k}]atrim=start={_num(a - seg.source_in)}:end={_num(b - seg.source_in)},"
+                         f"asetpts=PTS-STARTPTS,{tempo}[rat{i}_{k}]")
+        parts.append("".join(f"[rat{i}_{k}]" for k in range(n)) + f"concat=n={n}:v=0:a=1[ra{i}]")
+        parts.append(audio_filter(seg, src, i, f"[a{i}]", level=level, remove_talking=talk, source=f"[ra{i}]"))
+    else:
+        parts.append(audio_filter(seg, src, i, f"[a{i}]", level=level, remove_talking=talk))
+    return parts
 
 
 def _text_filters(layers, last: str, k: int) -> tuple[list[str], list[str], str, int]:
@@ -491,6 +571,7 @@ def edit_fingerprint(project: Project, q: Quality, voices: "list[dict] | None" =
         # --- end phase 3 ---
         "q": [q.width, q.height, q.preset, q.crf],
         "segments": [dict(s.__dict__, framing=s.framing.__dict__) for s in project.segments],
+        "stab": [__import__("clipping.editor.motion", fromlist=["x"]).stab_filter(project, s) for s in project.segments],
         "text": text_layers.fingerprint_data(project),
         "visuals": overlays.fingerprint_data(project),
         "audio": audio_mix.fingerprint_data(project),
@@ -523,6 +604,7 @@ def piece_fingerprint(project: Project, seg: Segment, q: Quality = PIECE_QUALITY
         "src": [src.path, os.path.getmtime(src.path) if os.path.exists(src.path) else 0,
                 src.width, src.height, src.has_audio],
         "level": original_level(project, seg),
+        "stab": __import__("clipping.editor.motion", fromlist=["x"]).stab_filter(project, seg),
         "talk_cut": "" if seg.reaction else (project.voices or {}).get("remove_talking") or "",
         "q": [q.width, q.height, q.preset, q.crf, q.fps],
     }
@@ -657,6 +739,12 @@ def make_preview(project: Project, project_dir: str, on_progress=None, cancel=No
     folder = os.path.join(project_dir, "Preview")
     os.makedirs(folder, exist_ok=True)
     voices = _voices(project, project_dir)   # phase 3
+    if not getattr(project, "folder", None):
+        project.folder = project_dir
+    from clipping.editor import motion        # phase D: steady the shaky moments first (kept)
+    for w in motion.ensure_stabilised(project, None, cancel, log):
+        if log:
+            log(w)
     out = os.path.join(folder, f"preview-{edit_fingerprint(project, PREVIEW, voices)}.mp4")
     timings = timings if timings is not None else {}
     if os.path.exists(out) and os.path.getsize(out) > 0:
@@ -719,6 +807,10 @@ def export(project: Project, ready_root: str, on_progress=None, cancel=None, log
     out = os.path.join(folder, f"{title}.mp4")
     tmp = out[:-4] + ".part.mp4"
     started = time.monotonic()
+    from clipping.editor import motion        # phase D: steadied moments need their first pass
+    for w in motion.ensure_stabilised(project, None, cancel, log):
+        if log:
+            log(w)
     try:
         with tempfile.TemporaryDirectory(prefix="clipedit_") as work:
             layers = text_layers_for(project, EXPORT, work, fonts, log)

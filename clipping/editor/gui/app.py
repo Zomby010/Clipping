@@ -46,6 +46,7 @@ from clipping.editor.gui.reaction_panels import ReactionPanelsMixin
 from clipping.editor.gui.sound_panels import SoundPanelsMixin
 from clipping.editor.gui.text_panels import ScrollPage, TextPanelsMixin
 from clipping.editor.gui.look_panels import LookPanelsMixin
+from clipping.editor.gui.motion_panels import MotionPanelsMixin
 from clipping.editor.gui.place_panel import PlacePanelMixin
 from clipping.editor.gui.sound_tools import SoundToolsMixin
 from clipping.editor.gui.timeline_panel import LANES, LANE_H, LANE_LABEL_W, LANE_TOP, TimelineMixin  # noqa: F401
@@ -111,7 +112,7 @@ def ui_font(root) -> tuple[str, int]:
     return (family, 10)
 
 
-class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin, TextPanelsMixin, StoryPanelsMixin, ReactionPanelsMixin, SoundPanelsMixin, ReviewPanelsMixin, PlatformPanelsMixin):
+class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin, MotionPanelsMixin, TextPanelsMixin, StoryPanelsMixin, ReactionPanelsMixin, SoundPanelsMixin, ReviewPanelsMixin, PlatformPanelsMixin):
     APP_NAME = APP_NAME
     COLORS = COLORS
 
@@ -452,6 +453,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         self._build_voice_page(self.voice_tab.inner)   # phase 3
         self._build_sound_page(self.sound_tab.inner)
         self._build_sound_tools(self.sound_tab.inner)      # phase C
+        self._build_effects(self.react_tab.inner)          # phase D
         self._build_voice_effect(self.voice_tab.inner)     # phase C
         self._build_audio_export(self.export_tab.inner)    # phase C
         self._build_reactions_page(self.react_tab.inner)
@@ -501,6 +503,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         ttk.Label(t, textvariable=self.auto_info, style="Help.TLabel", wraplength=255, justify="left").pack(anchor="w")
         ttk.Frame(t, style="Card.TFrame", height=8).pack()
         self._build_phase_b(t)   # phase B: freeze frame, transition, colour
+        self._build_motion(t)    # phase D: ramp, reverse, flip, turn, steady, keyframes
 
     def _build_export_tab(self, t):
         ttk.Label(t, text="Export", style="Card.TLabel",
@@ -647,6 +650,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
             self._refresh_story()   # phase 3
             self._refresh_sound_page()
             self._refresh_sound_tools()     # phase C
+            self._refresh_effects()         # phase D
             self._refresh_reactions_page()
             self._refresh_check_page()
             self._refresh_platform_section()
@@ -671,6 +675,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         self.fr_speed.set(f"{seg.speed:g}x")
         self._refresh_original_level(seg)   # phase 3
         self._refresh_phase_b(seg, i)        # phase B
+        self._refresh_motion(seg, i)         # phase D
         src = self.project.source(seg.source_id)
         self.detail_var.set(f"Moment {i + 1}: {timeline.format_time(seg.source_in, True)} to "
                             f"{timeline.format_time(seg.source_out, True)}, lasts "

@@ -250,6 +250,21 @@ def spot(position) -> tuple[float, float]:
     return GRID_X[c], GRID_Y[r]
 
 
+def _alpha(opacity: float) -> str:
+    return f"&H{int(round((1 - min(1.0, max(0.0, opacity))) * 255)):02X}&"
+
+
+def fade_tags(item: dict) -> str:
+    """ASS tags that follow a pop-up's opacity keyframes (phase D), "" for none."""
+    keys = sorted((float(k["t"]), float(k["opacity"])) for k in item.get("opacity_keys") or [])
+    if not keys:
+        return ""
+    tags = f"\\alpha{_alpha(keys[0][1])}"
+    for (t0, _v0), (t1, v1) in zip(keys, keys[1:]):
+        tags += f"\\t({int(t0 * 1000)},{int(t1 * 1000)},\\alpha{_alpha(v1)})"
+    return tags
+
+
 def popup_xy(o: dict) -> tuple[float, float]:
     """Centre of a pop-up: where you dragged it, else its grid spot."""
     if "x" in o and "y" in o:
@@ -284,7 +299,7 @@ def build_ass(project, w: int, h: int) -> str | None:
         events.append(
             f"Dialogue: 2,{ass_time(o['start'])},{ass_time(o['end'])},Popup,,0,0,0,,"
             f"{{\\an5\\pos({int(fx * w)},{int(fy * h)})\\fscx{_sc(70, k)}\\fscy{_sc(70, k)}"
-            f"\\t(0,120,\\fscx{_sc(100, k)}\\fscy{_sc(100, k)})}}"
+            f"\\t(0,120,\\fscx{_sc(100, k)}\\fscy{_sc(100, k)}){fade_tags(o)}}}"
             f"{ass_text(_case(text, S.POPUP_STYLE))}")
     if not events:
         return None

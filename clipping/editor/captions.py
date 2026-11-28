@@ -147,15 +147,16 @@ def refresh(project) -> None:
             if hi <= lo:
                 w["start"] = w["end"] = None
                 continue
-            w["start"] = round(timeline.source_to_edit(project.segments, index, lo), 3)
-            w["end"] = round(timeline.source_to_edit(project.segments, index, hi), 3)
+            a = round(timeline.source_to_edit(project.segments, index, lo), 3)
+            b = round(timeline.source_to_edit(project.segments, index, hi), 3)
+            w["start"], w["end"] = min(a, b), max(a, b)    # a moment played backwards (phase D) swaps them
             words.append(w)
         if not words:
             cap["visible"] = False
             continue
         cap["visible"] = True
-        cap["start"] = words[0]["start"]
-        cap["end"] = words[-1]["end"]
+        cap["start"] = min(w["start"] for w in words)
+        cap["end"] = max(w["end"] for w in words)
     project.captions.sort(key=lambda c: (not c.get("visible", True), c.get("start", 0)))
 
 

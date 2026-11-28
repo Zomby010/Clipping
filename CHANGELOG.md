@@ -11,6 +11,11 @@ All notable changes to the **OpenSource Clipping** project will be documented in
 ## [Unreleased]
 
 ### Added
+- Clip Editor phase D, **motion and effects**:
+  - **Visual effects**: shake, glitch, blur, flash and zoom punch, anchored to their moment (`overlays` type `effect`, `motion.py`).
+  - **Keyframes**: zoom, position and volume per moment (`Segment.keys`), opacity for pop-ups, arrows, circles and the logo (`opacity_keys`); straight lines in between.
+  - **Speed ramps** (`Segment.speed_to`, played as 8 small steps), **reverse** (up to 15 s), **flip**, **turn** 90/180/270 and **steadying** with ffmpeg's vidstab (`Segment.stabilise`, first pass kept in `<edit>/Stabilise/`).
+  - Captions, voices and effects follow ramped and reversed moments.
 - Clip Editor phase C, **sound**:
   - **Noise reduction** per moment (`Segment.denoise`) and for mic recordings (`voices["mic_denoise"]`), with ffmpeg's afftdn.
   - **Remove silences**: find quiet parts (`sound.find_silences`), see them on the timeline, untick any, cut the rest in one Undo step; warns about captions and voice lines inside.
@@ -39,6 +44,8 @@ All notable changes to the **OpenSource Clipping** project will be documented in
 - Clip Editor, **Voice** tab: pick a voice for a single line, and set the voice-over volume (0 to 200 %).
 
 ### Fixed
+- Clip Editor: a cut with no sound at all (videos without sound, or muted, and no voice, music or effects) failed to export; loudness is now left alone when there is nothing to hear.
+- Clip Editor: indented help text (the Story mode notes) wraps inside the panel at 1366x700.
 - Clip Editor, from the 28 November 2026 test notes:
   - **Voice-over volume** now makes an audible difference. Above 100 % the other sounds turn down while the voice speaks.
   - Speed and pitch have their own **Apply speed** and **Apply pitch** buttons, each undone with one Undo.
