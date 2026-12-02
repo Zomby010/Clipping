@@ -21,6 +21,7 @@ import subprocess
 import tkinter as tk
 from tkinter import messagebox, ttk
 
+from clipping.ui.theme import CURRENT as _T  # the colours in use (light or dark)
 from clipping.editor import captions as C
 from clipping.editor import claude_editor as CE
 from clipping.editor import project as P
@@ -104,13 +105,13 @@ class StoryPanelsMixin:
         for c, w, txt in (("when", 48, "At"), ("who", 56, "Who"), ("text", 130, "Line")):
             self.script_tree.heading(c, text=txt)
             self.script_tree.column(c, width=w, stretch=(c == "text"), anchor="w")
-        self.script_tree.tag_configure("bad", foreground="#c92a2a")
+        self.script_tree.tag_configure("bad", foreground=_T["bad"])
         self.script_tree.bind("<<TreeviewSelect>>", lambda e: self._line_selected())
         self.line_text = tk.StringVar()
         self._line_editor(t)
         self.line_warn = tk.StringVar()
         ttk.Label(t, textvariable=self.line_warn, wraplength=255, justify="left",
-                  foreground="#c92a2a", background="#ffffff").pack(anchor="w")
+                  foreground=_T["bad"], background=_T["card"]).pack(anchor="w")
         r1 = ttk.Frame(t, style="Card.TFrame")
         r1.pack(anchor="w", pady=2)
         ttk.Button(r1, text="◀ 0.5 s", width=7, command=lambda: self.nudge_line(-0.5)).pack(anchor="w", pady=1)
@@ -141,7 +142,7 @@ class StoryPanelsMixin:
     def _line_editor(self, t):
         """The picked line in full, over as many rows as it needs."""
         box = tk.Text(t, height=3, width=10, wrap="word", font=self.base_font, relief="flat", undo=True,
-                      highlightthickness=1, highlightbackground="#d0d5dd", highlightcolor="#e8590c",
+                      highlightthickness=1, highlightbackground=_T["line"], highlightcolor=_T["accent"],
                       padx=6, pady=4)
         box.pack(fill="x", pady=(6, 0))
 
@@ -224,11 +225,11 @@ class StoryPanelsMixin:
         for c, w, txt in (("n", 26, "#"), ("voice", 105, "Voice"), ("state", 95, "State")):
             self.voice_tree.heading(c, text=txt)
             self.voice_tree.column(c, width=w, stretch=(c == "voice"), anchor="w")
-        self.voice_tree.tag_configure("bad", foreground="#c92a2a")
+        self.voice_tree.tag_configure("bad", foreground=_T["bad"])
         self.voice_tree.bind("<<TreeviewSelect>>", lambda e: self._voice_line_selected())
         self.voice_line_info = tk.StringVar()
-        ttk.Label(t, textvariable=self.voice_line_info, wraplength=255, justify="left", foreground="#c92a2a",
-                  background="#ffffff").pack(anchor="w")
+        ttk.Label(t, textvariable=self.voice_line_info, wraplength=255, justify="left", foreground=_T["bad"],
+                  background=_T["card"]).pack(anchor="w")
         ttk.Label(t, text="Voice for the picked line", style="Card.TLabel").pack(anchor="w")
         self.line_voice_var = tk.StringVar(value=AUTO_VOICE)
         self.line_voice_box = ttk.Combobox(t, textvariable=self.line_voice_var, state="readonly",
@@ -564,7 +565,7 @@ class StoryPanelsMixin:
                 w.destroy()
             for a in angles:
                 tk.Button(self.angle_buttons, text=a, command=lambda a=a: self._use_angle(a), wraplength=250,
-                          justify="left", anchor="w", font=self.base_font, background="#ffffff",
+                          justify="left", anchor="w", font=self.base_font, background=_T["card"],
                           relief="solid", borderwidth=1, padx=6, pady=4).pack(fill="x", pady=2)
             self.status("Click an angle to use it, or write your own.")
 

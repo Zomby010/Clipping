@@ -40,6 +40,7 @@ from clipping.editor import importer
 from clipping.editor import project as P
 from clipping.editor import script as S_script  # phase 3
 from clipping.editor.gui.story_panels import StoryPanelsMixin  # phase 3
+from clipping.ui import theme
 from clipping.editor.gui.integration_panels import IntegrationPanelsMixin
 from clipping.editor.gui.platform_panels import PlatformPanelsMixin
 from clipping.editor.gui.review_panels import ReviewPanelsMixin
@@ -59,22 +60,8 @@ SETTINGS_FILE = os.path.join(REPO_DIR, "clip_editor_settings.json")
 VIDEO_TYPES = [("Videos", "*.mp4 *.mkv *.mov *.webm *.avi *.m4v"), ("All files", "*")]
 SPEEDS = ("0.5x", "0.75x", "1x", "1.25x", "1.5x", "2x")
 
-COLORS = {
-    "bg": "#f6f7f9",
-    "card": "#ffffff",
-    "text": "#1d2330",
-    "muted": "#667085",
-    "accent": "#e8590c",
-    "accent_dark": "#c2410c",
-    "bad": "#c0262d",
-    "player": "#10141c",
-    "lane": "#eef0f3",
-    "seg": "#fde3d3",
-    "seg_line": "#e8590c",
-    "seg_sel": "#e8590c",
-    "react": "#e5dbff",
-    "react_line": "#7048e8",
-}
+# The colours in use; theme.use() fills them from the saved look when a window opens.
+COLORS = theme.palette()
 
 LATER_TABS = ()   # every phase is built now
 
@@ -98,20 +85,7 @@ def save_settings(data: dict):
         pass
 
 
-def ui_font(root) -> tuple[str, int]:
-    """A proportional font that is really there. Some Python builds give Tk only
-    the old X11 fonts; asking those for "Ubuntu" silently returns a wide
-    typewriter font, which made every panel look crammed."""
-    if not sys.platform.startswith("linux"):
-        return ("Segoe UI", 10)
-    have = {f.lower(): f for f in tkfont.families(root)}
-    if "ubuntu" in have:
-        return ("Ubuntu", 11)
-    family = next((have[n] for n in ("dejavu sans", "noto sans", "nimbus sans l", "helvetica") if n in have),
-                  "helvetica")
-    for name in ("TkDefaultFont", "TkTextFont", "TkHeadingFont", "TkMenuFont"):
-        tkfont.nametofont(name, root=root).configure(family=family, size=10)
-    return (family, 10)
+ui_font = theme.ui_font   # kept under its old name
 
 
 class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin, MotionPanelsMixin, ExtrasPanelsMixin, TextPanelsMixin, StoryPanelsMixin, ReactionPanelsMixin, SoundPanelsMixin, ReviewPanelsMixin, PlatformPanelsMixin,
@@ -166,6 +140,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
 
     # ================================================================= look
     def _style(self):
+        theme.use(COLORS)
         st = ttk.Style(self.root)
         try:
             st.theme_use("clam")
@@ -173,39 +148,37 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
             pass
         base = ui_font(self.root)
         self.base_font = base
-        st.configure(".", background=COLORS["bg"], foreground=COLORS["text"], font=base)
+        theme.style_base(self.root, st, base, COLORS)
         st.configure("Page.TFrame", background=COLORS["bg"])
         st.configure("Card.TFrame", background=COLORS["card"])
-        st.configure("Card.TLabelframe", background=COLORS["card"], bordercolor="#e3e6eb", relief="solid")
+        st.configure("Card.TLabelframe", background=COLORS["card"], bordercolor=COLORS["border"], relief="solid")
         st.configure("Card.TLabelframe.Label", background=COLORS["card"], foreground=COLORS["text"],
                      font=(base[0], base[1] + 1, "bold"))
         st.configure("Card.TLabel", background=COLORS["card"])
         st.configure("Card.TRadiobutton", background=COLORS["card"])
         st.configure("Card.TCheckbutton", background=COLORS["card"])
+        st.map("Card.TRadiobutton", background=[("active", COLORS["card"])])
+        st.map("Card.TCheckbutton", background=[("active", COLORS["card"])])
         st.configure("Help.TLabel", background=COLORS["card"], foreground=COLORS["muted"],
                      font=(base[0], base[1] - 1))
         st.configure("Title.TLabel", background=COLORS["bg"], font=(base[0], base[1] + 6, "bold"))
         st.configure("Sub.TLabel", background=COLORS["bg"], foreground=COLORS["muted"])
         st.configure("Total.TLabel", background=COLORS["card"], font=(base[0], base[1], "bold"))
-        st.configure("Accent.TButton", font=(base[0], base[1] + 1, "bold"), foreground="white",
-                     background=COLORS["accent"], padding=(18, 6), borderwidth=0)
-        st.map("Accent.TButton", background=[("disabled", "#f3b48f"), ("active", COLORS["accent_dark"])])
-        st.configure("TButton", padding=(10, 4))
+        theme.accent_button(st, "Accent.TButton", base, COLORS, padding=(18, 7), size_up=1)
+        st.configure("TButton", padding=(10, 4))   # the editor is packed tight: keep its buttons as they were
         st.configure("Small.TButton", padding=(6, 2))
-        st.configure("TPanedwindow", background=COLORS["bg"])
-        st.configure("Sash", sashthickness=8, gripcount=0)
-        st.configure("TNotebook", background=COLORS["bg"], borderwidth=0)
-        st.configure("TNotebook.Tab", padding=(8, 4))
-        st.map("TNotebook.Tab", background=[("selected", COLORS["card"])])
-        st.configure("Horizontal.TProgressbar", troughcolor="#e8eaee", background=COLORS["accent"])
+        st.configure("Sash", sashthickness=8, gripcount=0, background=COLORS["bg"])
+        st.configure("TNotebook.Tab", padding=(9, 5))
         st.configure("Treeview", rowheight=24)
-        st.configure("Rail.Toolbutton", padding=(8, 7), anchor="w", background="#e9ecf1")
-        st.map("Rail.Toolbutton", background=[("selected", COLORS["card"]), ("active", "#dde2e9")],
-               foreground=[("selected", COLORS["accent_dark"])])
+        st.configure("Rail.Toolbutton", padding=(8, 7), anchor="w", background=COLORS["rail"],
+                     foreground=COLORS["text"])
+        st.map("Rail.Toolbutton", background=[("selected", COLORS["card"]), ("active", COLORS["rail_hover"])],
+               foreground=[("selected", COLORS["accent_fg"])])
 
     # ================================================================ build
     def _build(self):
-        outer = ttk.Frame(self.root, style="Page.TFrame", padding=(10, 8))
+        theme.accent_strip(self.root, COLORS)
+        outer = ttk.Frame(self.root, style="Page.TFrame", padding=(10, 4, 10, 8))   # the colour bar takes 4 px
         outer.pack(fill="both", expand=True)
         self._build_top(outer)
 
@@ -296,7 +269,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         src_row = ttk.Frame(parent, style="Card.TFrame")
         src_row.pack(fill="x")
         self.sources_list = tk.Listbox(src_row, height=2, width=30, exportselection=False,
-                                       relief="flat", highlightthickness=1, highlightbackground="#d0d5dd",
+                                       relief="flat", highlightthickness=1, highlightbackground=COLORS["line"],
                                        font=self.base_font, activestyle="none",
                                        selectbackground=COLORS["accent"])
         self.sources_list.pack(fill="x")

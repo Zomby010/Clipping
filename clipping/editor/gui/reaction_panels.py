@@ -14,6 +14,7 @@ import subprocess
 import tkinter as tk
 from tkinter import filedialog, ttk
 
+from clipping.ui.theme import CURRENT as _T  # the colours in use (light or dark)
 from clipping.editor import overlays as O
 from clipping.editor import reactions as R
 from clipping.editor import timeline
@@ -77,8 +78,8 @@ class ReactionPanelsMixin:
         t = self._section(page, "Put it in")
         self.react_style = tk.StringVar(value="insert")
         for value, text in PLACEMENTS:
-            tk.Radiobutton(t, text=text, value=value, variable=self.react_style, background="#ffffff",
-                           activebackground="#ffffff", highlightthickness=0, anchor="w", justify="left",
+            tk.Radiobutton(t, text=text, value=value, variable=self.react_style, background=_T["card"],
+                           activebackground=_T["card"], highlightthickness=0, anchor="w", justify="left",
                            wraplength=300, command=self._placement_changed).pack(anchor="w", fill="x")
         self.corner_box = ttk.Frame(t, style="Card.TFrame")
         row = ttk.Frame(self.corner_box, style="Card.TFrame")
@@ -176,10 +177,10 @@ class ReactionPanelsMixin:
             if os.path.abspath(path) in favs:
                 tag = "★ " + tag
             chosen = path == self.react_path
-            cell = tk.Button(self.react_grid, text=tag, compound="top", background="#ffffff", relief="flat",
+            cell = tk.Button(self.react_grid, text=tag, compound="top", background=_T["card"], relief="flat",
                              borderwidth=0, padx=2, pady=2, highlightthickness=3,
-                             highlightbackground="#e8590c" if chosen else "#ffffff",
-                             highlightcolor="#e8590c", font=(self.base_font[0], 8),
+                             highlightbackground=_T["accent"] if chosen else _T["card"],
+                             highlightcolor=_T["accent"], font=(self.base_font[0], 8),
                              command=lambda p=path: self.pick_reaction(p))
             if picture is not None:
                 cell.configure(image=picture)
@@ -316,8 +317,8 @@ class ReactionPanelsMixin:
                 pass
             picture = self._thumb(d["path"])
             tk.Label(ghost, image=picture, text="Drop on the timeline", compound="top", background="#fff4e6",
-                     font=(self.base_font[0], 8)).pack() if picture is not None else \
-                tk.Label(ghost, text="Drop on the timeline", background="#fff4e6").pack()
+                     foreground="#1d2330", font=(self.base_font[0], 8)).pack() if picture is not None else \
+                tk.Label(ghost, text="Drop on the timeline", background="#fff4e6", foreground="#1d2330").pack()
             d["ghost"] = ghost
         d["ghost"].geometry(f"+{event.x_root + 12}+{event.y_root + 12}")
         self._drop_time = self.timeline_time_at_root(event.x_root, event.y_root)

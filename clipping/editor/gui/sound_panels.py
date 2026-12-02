@@ -18,6 +18,7 @@ import subprocess
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+from clipping.ui.theme import CURRENT as _T  # the colours in use (light or dark)
 from clipping.editor import audio_mix as A
 from clipping.editor import overlays as O
 from clipping.editor import timeline
@@ -34,8 +35,8 @@ LANE_COLOURS = {"music": ("#d3f9d8", "#2f9e44"), "sfx": ("#fff3bf", "#e67700"),
 
 def _listbox(parent, font, height=5):
     return tk.Listbox(parent, height=height, exportselection=False, relief="flat", activestyle="none",
-                      highlightthickness=1, highlightbackground="#d0d5dd",
-                      selectbackground="#e8590c", font=font)
+                      highlightthickness=1, highlightbackground=_T["line"],
+                      selectbackground=_T["accent"], font=font)
 
 
 def _float(var, default, lo, hi):

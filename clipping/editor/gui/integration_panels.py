@@ -16,6 +16,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import messagebox, ttk
 
+from clipping.ui.theme import CURRENT as _T  # the colours in use (light or dark)
 from clipping.editor import timeline
 from clipping.integrations import clipsai_tool, postiz
 
@@ -170,7 +171,7 @@ class IntegrationPanelsMixin:
         ttk.Spinbox(sched, from_=1, to=72, textvariable=every, width=4).pack(side="left", padx=4)
         ttk.Label(sched, text="hours (Nairobi time)").pack(side="left")
         out = tk.Text(win, height=10, wrap="word", relief="flat", font=self.base_font,
-                      highlightthickness=1, highlightbackground="#d0d5dd")
+                      highlightthickness=1, highlightbackground=_T["line"])
         out.pack(fill="both", expand=True, padx=8, pady=8)
         out.insert("1.0", "Press Check first to see exactly what will be posted, and when.")
 

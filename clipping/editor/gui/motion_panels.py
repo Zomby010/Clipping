@@ -22,6 +22,7 @@ import os
 import tkinter as tk
 from tkinter import ttk
 
+from clipping.ui.theme import CURRENT as _T  # the colours in use (light or dark)
 from clipping.editor import motion as M
 from clipping.editor import overlays as O
 from clipping.editor import project as P
@@ -81,8 +82,8 @@ class MotionPanelsMixin:
         ttk.Button(row, text="Delete", width=0, command=self.delete_keyframe).pack(side="left", padx=4)
         ttk.Button(row, text="Clear", width=0, command=self.clear_keyframes).pack(side="left")
         self.key_list = tk.Listbox(b, height=4, exportselection=False, relief="flat", activestyle="none",
-                                   highlightthickness=1, highlightbackground="#d0d5dd",
-                                   selectbackground="#e8590c", font=self.base_font)
+                                   highlightthickness=1, highlightbackground=_T["line"],
+                                   selectbackground=_T["accent"], font=self.base_font)
         self.key_list.pack(fill="x", pady=(4, 0))
         self.key_list.bind("<<ListboxSelect>>", lambda e: self._key_picked())
         ttk.Label(b, text="Fade a pop-up, arrow, circle or the logo", style="Card.TLabel").pack(anchor="w", pady=(8, 0))
@@ -121,8 +122,8 @@ class MotionPanelsMixin:
                   length=110).pack(side="left", padx=4)
         ttk.Button(row, text="Add here", width=0, command=self.add_effect_here).pack(side="left")
         self.fx_list = tk.Listbox(t, height=4, exportselection=False, relief="flat", activestyle="none",
-                                  highlightthickness=1, highlightbackground="#d0d5dd",
-                                  selectbackground="#e8590c", font=self.base_font)
+                                  highlightthickness=1, highlightbackground=_T["line"],
+                                  selectbackground=_T["accent"], font=self.base_font)
         self.fx_list.pack(fill="x", pady=(4, 0))
         ttk.Button(t, text="Delete", width=0, command=self.delete_effect).pack(anchor="w", pady=(4, 0))
 

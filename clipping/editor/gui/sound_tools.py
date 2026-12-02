@@ -24,6 +24,7 @@ import os
 import tkinter as tk
 from tkinter import filedialog, ttk
 
+from clipping.ui.theme import CURRENT as _T  # the colours in use (light or dark)
 from clipping.editor import audio_mix as A
 from clipping.editor import beats as B
 from clipping.editor import project as P
@@ -61,8 +62,8 @@ class SoundToolsMixin:
                   style="Help.TLabel", wraplength=255, justify="left").pack(anchor="w")
         ttk.Button(t, text="Find silences", command=self.find_silences).pack(anchor="w", pady=(4, 2))
         self.silence_list = tk.Listbox(t, height=5, selectmode="multiple", exportselection=False, relief="flat",
-                                       activestyle="none", highlightthickness=1, highlightbackground="#d0d5dd",
-                                       selectbackground="#e8590c", font=self.base_font)
+                                       activestyle="none", highlightthickness=1, highlightbackground=_T["line"],
+                                       selectbackground=_T["accent"], font=self.base_font)
         self.silence_list.pack(fill="x")
         self.silence_list.bind("<<ListboxSelect>>", lambda e: self._silence_picked())
         ttk.Button(t, text="Cut the ticked ones", command=self.cut_silences).pack(anchor="w", pady=(4, 0))
@@ -146,7 +147,7 @@ class SoundToolsMixin:
         for n, s in enumerate(self._silences):
             fill = "#ff6b6b" if n in picked else "#ffc9c9"
             c.create_rectangle(x_of(s.edit_start), y + 3, x_of(s.edit_end), y + lane_h - 3, fill=fill,
-                               outline="#c92a2a", stipple="gray50")
+                               outline=_T["bad"], stipple="gray50")
 
     # ================================================================ noise
     def _denoise_changed(self):

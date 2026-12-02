@@ -8,15 +8,15 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 
-MUTED, TEXT = "#667085", "#1d2330"
+from clipping.ui.theme import CURRENT as _T  # the colours in use (light or dark)
 
 
 class ScrollPage(ttk.Frame):
     """A panel page that scrolls when it is taller than the window."""
 
-    def __init__(self, parent, style="Card.TFrame", bg="#ffffff"):
+    def __init__(self, parent, style="Card.TFrame", bg=None):
         super().__init__(parent, style=style)
-        self.canvas = tk.Canvas(self, highlightthickness=0, background=bg)
+        self.canvas = tk.Canvas(self, highlightthickness=0, background=bg or _T["card"])
         bar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
         self.inner = ttk.Frame(self.canvas, style=style, padding=(16, 14))
         self.inner.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
@@ -79,14 +79,14 @@ class Section(ttk.Frame):
         self.title = title
         self.pack(fill="x", pady=(0, 10))
         ttk.Separator(self).pack(fill="x")
-        self.header = tk.Label(self, anchor="w", cursor="hand2", background="#ffffff", foreground=TEXT,
+        self.header = tk.Label(self, anchor="w", cursor="hand2", background=_T["card"], foreground=_T["text"],
                                font=(font[0], font[1] + 1, "bold"), pady=8, takefocus=True)
         self.header.pack(fill="x")
         self.body = ttk.Frame(self, style="Card.TFrame")
         self.header.bind("<Button-1>", lambda e: self.toggle())
         self.header.bind("<Return>", lambda e: self.toggle())
-        self.header.bind("<Enter>", lambda e: self.header.configure(foreground="#c2410c"))
-        self.header.bind("<Leave>", lambda e: self.header.configure(foreground=TEXT))
+        self.header.bind("<Enter>", lambda e: self.header.configure(foreground=_T["accent_fg"]))
+        self.header.bind("<Leave>", lambda e: self.header.configure(foreground=_T["text"]))
         self.is_open = False
         self.set_open(open_)
 

@@ -19,6 +19,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+from clipping.ui.theme import CURRENT as _T  # the colours in use (light or dark)
 from clipping.editor import batch, importer, platforms, timeline
 from clipping.editor import project as P
 
@@ -45,7 +46,7 @@ class PlatformPanelsMixin:
         self.plat_title_entry.bind("<Return>", lambda e: self._platform_text_changed("title"))
         self.plat_body_lbl = ttk.Label(t, text="Caption", style="Card.TLabel")
         self.plat_body = tk.Text(t, height=5, width=10, wrap="word", relief="flat", font=self.base_font,
-                                 highlightthickness=1, highlightbackground="#d0d5dd")
+                                 highlightthickness=1, highlightbackground=_T["line"])
         self.plat_body.bind("<FocusOut>", lambda e: self._platform_text_changed(self._plat_body_field()))
         self.plat_body.bind("<KeyRelease>", lambda e: self._platform_counter())
         self.plat_count = tk.StringVar()
@@ -115,7 +116,7 @@ class PlatformPanelsMixin:
             line += f": people see the first {spec['shown']} before \"more\""
         problems = platforms.limits(self.project, key)
         self.plat_count.set("  ".join([line] + problems))
-        self.plat_count_lbl.configure(foreground="#c0262d" if n > spec["fields"][field] or problems else "")
+        self.plat_count_lbl.configure(foreground=_T["bad"] if n > spec["fields"][field] or problems else "")
 
     def _platform_text_changed(self, field):
         if self._loading:
