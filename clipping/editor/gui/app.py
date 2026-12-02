@@ -537,6 +537,8 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         if problems:
             messagebox.showerror(APP_NAME, "\n".join(problems[:5]))
             return
+        if not self.confirm_checks_before_export():
+            return
         self.save()
         from clipping.gui import jobs_window as JW
         from clipping.jobs import tonight

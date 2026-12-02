@@ -267,10 +267,13 @@ def test_morning_report_shows_on_home_and_in_the_window(app):  # noqa: F811
     w.close()
 
 
-def test_editor_export_tonight_adds_a_job(app):  # noqa: F811
+def test_editor_export_tonight_adds_a_job(app, monkeypatch):  # noqa: F811
+    from clipping.editor.gui import review_panels
+    asked = []
+    monkeypatch.setattr(review_panels.messagebox, "askyesno", lambda *a, **k: asked.append(a) or True)
     seg = app.project.add_segment(app.src.id, 1, 3)
     app.commit(keep_selection=seg.id)
-    app.export_tonight()
+    app.export_tonight()                                   # (upgrade phase 7 checks it first; "Export anyway")
     jobs = store.all_jobs()
     assert len(jobs) == 1 and jobs[0].kind == "export" and jobs[0].tonight
     assert jobs[0].args["folder"] == app.project.folder and "tonight" in app.status_var.get()

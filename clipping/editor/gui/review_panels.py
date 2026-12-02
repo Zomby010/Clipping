@@ -16,6 +16,7 @@ from datetime import datetime
 from tkinter import messagebox, ttk
 
 from clipping.ui.theme import CURRENT as _T  # the colours in use (light or dark)
+from clipping.editor import post_checks as PC
 from clipping.editor import review as R
 from clipping.editor import templates as T
 from clipping.editor import timeline
@@ -29,6 +30,8 @@ class ReviewPanelsMixin:
     _cut_parts: list | None = None
 
     def _build_check_page(self, t):
+        self._build_ready_panel(t)
+        ttk.Separator(t).pack(fill="x", pady=10)
         self._heading(t, "Check before posting", "The app looks for anything that could hurt the video.")
         ttk.Button(t, text="Check my edit", style="Accent.TButton", command=self.run_checks).pack(anchor="w")
         self.find_list = tk.Listbox(t, height=6, exportselection=False, relief="flat", activestyle="none",
@@ -124,11 +127,89 @@ class ReviewPanelsMixin:
         self.run_checks(quiet=True)
 
     def confirm_checks_before_export(self) -> bool:
-        problems = R.problems_only(self.run_checks(quiet=True))
+        problems = [f"• {p.text}" for p in R.problems_only(self.run_checks(quiet=True))]
+        try:
+            ready = self.check_ready(quiet=True)
+            problems += [f"• {line}" for line in ready.reds()]
+        except Exception:  # noqa: BLE001 - the panel must never stop an export
+            pass
         if not problems:
             return True
-        text = "\n".join(f"• {p.text}" for p in problems[:5])
+        text = "\n".join(problems[:6])
         return messagebox.askyesno(self.APP_NAME, f"Check before posting found problems:\n\n{text}\n\nExport anyway?")
+
+    # ============================================================ upgrade phase 7: Ready to post?
+    DOT_COLOURS = {PC.GREEN: "ok", PC.AMBER: "warn", PC.RED: "bad"}
+
+    def _build_ready_panel(self, t):
+        self._heading(t, "Ready to post?", "Hook, how much is your own work, and repeats, in one look. "
+                                           "It is checked again when you export.")
+        self.ready_head = tk.Label(t, text="Not checked yet", anchor="w", padx=8, pady=4, fg="white",
+                                   bg=_T["muted"], font=(self.base_font[0], self.base_font[1] + 1, "bold"))
+        self.ready_head.pack(fill="x")
+        self.ready_rows = {}
+        for name in ("Hook", "Own work", "Repeats"):
+            box = ttk.Frame(t, style="Card.TFrame")
+            box.pack(fill="x", pady=(4, 0))
+            dot = tk.Frame(box, width=12, height=12, bg=_T["muted"])
+            dot.pack(side="left", anchor="n", padx=(0, 6), pady=(4, 0))
+            text = tk.StringVar(value=f"{name}: not checked")
+            ttk.Label(box, textvariable=text, style="Card.TLabel", wraplength=230, justify="left").pack(
+                side="left", fill="x", anchor="w")
+            self.ready_rows[name] = (dot, text)
+        row = ttk.Frame(t, style="Card.TFrame")
+        row.pack(fill="x", pady=(6, 0))
+        ttk.Button(row, text="Check it", command=lambda: self.check_ready()).pack(side="left")
+        ttk.Button(row, text="Score the hook", command=self.ask_hook_score).pack(side="left", padx=6)
+        self._ready = None
+
+    def _colour(self, colour: str) -> str:
+        return _T.get(self.DOT_COLOURS.get(colour, "muted"), _T["muted"])
+
+    def show_ready(self, ready) -> None:
+        self._ready = ready
+        self.ready_head.configure(text=ready.words, bg=self._colour(ready.colour))
+        for r in ready.rows:
+            dot, text = self.ready_rows[r.name]
+            dot.configure(bg=self._colour(r.colour))
+            text.set(f"{r.name}: {r.text}" + "".join(f"\n• {tip}" for tip in r.tips))
+
+    def check_ready(self, quiet: bool = False):
+        """The quick checks (own work, repeats, and the saved hook score). A few seconds."""
+        if not self.project.segments:
+            self.status("Add some moments first.")
+            return None
+        ready = PC.panel(self.project, self.folder)
+        self.show_ready(ready)
+        if not quiet:
+            self.show_page("Check")
+            self.status(f"Ready to post? {ready.words}.")
+        return ready
+
+    def ask_hook_score(self):
+        if not self.project.segments:
+            self.status("Add some moments first.")
+            return
+        if self.busy:
+            self.status("Wait for the current job to finish, or press Stop.")
+            return
+        self.save()
+        snap = self.project.__class__.from_dict(self.project.to_dict())
+        snap.folder = self.folder
+        settings, folder = dict(self.settings), self.folder
+
+        def work(progress):
+            progress(0.1)
+            return PC.score_hook(snap, folder, settings)
+
+        def done(result):
+            self.project.review = {**(self.project.review or {}), "hook": result}
+            self.history.absorb(self.project)
+            self.save()
+            self.check_ready(quiet=True)
+            self.status(f"Hook: {result['score']}/10. {result['fix']}")
+
+        self.run_job("Claude is watching the first 3 seconds…", work, done)
 
     # ============================================================ Claude review
     def ask_claude_review(self):
@@ -146,7 +227,8 @@ class ReviewPanelsMixin:
             return R.claude_review(snap, settings, root)
 
         def done(suggestions):
-            self.project.review = {"suggestions": suggestions, "at": datetime.now().isoformat(timespec="seconds")}
+            self.project.review = {**(self.project.review or {}), "suggestions": suggestions,
+                                   "at": datetime.now().isoformat(timespec="seconds")}
             self.history.absorb(self.project)
             self.save()
             self._show_suggestions()
