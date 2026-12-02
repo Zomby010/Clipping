@@ -556,6 +556,16 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         self.find_window = XG.SearchWindow(self.root, self.base_font, on_open=self.open_found, on_add=self.add_found)
         return self.find_window
 
+    def _show_phone_note(self):
+        """Upgrade phase 12: a "Fix later" note typed on the phone shows when the edit is opened."""
+        note = (self.project.review or {}).get("phone_note")
+        if not note:
+            return
+        self.status(f"Note from your phone: {note}")
+        if messagebox.askyesno(APP_NAME, f"A note from your phone:\n\n{note}\n\nIs it done? (Yes clears the note.)"):
+            self.project.review = {**self.project.review, "phone_note": ""}
+            self.save()
+
     def open_found(self, hit):
         self.open_video_as_new_edit(hit.video_path)
         self.player.seek(max(0.0, hit.start - 1))
@@ -1538,6 +1548,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         self.refresh_all()
         if self.current_source_id:
             self.load_source(project.source(self.current_source_id))
+        self._show_phone_note()
         missing = [p for p in project.problems() if "can't be found" in p]
         if repaired:
             self.save()

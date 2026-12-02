@@ -21,6 +21,8 @@ torch
 torchaudio
 fastapi
 uvicorn
+jinja2
+qrcode
 python-multipart
 pydantic
 edge-tts

@@ -77,6 +77,26 @@ class PlanWindow:
         self._style()
         self.build()
         self.refresh()
+        self._seen = self._phone_signature()
+        self._poll_job = self.win.after(4000, self._poll)
+
+    def _phone_signature(self):
+        try:
+            from clipping.companion import server
+            return tuple(sorted((p, r["status"], r["note"]) for p, r in server.reviews().items()))
+        except Exception:  # noqa: BLE001
+            return ()
+
+    def _poll(self):
+        """Approving or posting from the phone changes the same database; show it straight away."""
+        try:
+            sig = self._phone_signature()
+            if sig != self._seen:
+                self._seen = sig
+                self.refresh()
+            self._poll_job = self.win.after(4000, self._poll)
+        except tk.TclError:
+            pass
 
     # ------------------------------------------------------------------ style
     def _style(self):
@@ -228,6 +248,11 @@ class PlanWindow:
             lbl.pack(side="left", padx=4)
             for w in (dot, lbl):
                 Tip(w, lambda r=d["reason"]: r)
+            rv = d.get("review")
+            if rv:
+                ttk.Label(words, text=("✔ Approved on the phone" if rv["status"] == "approved"
+                                       else f"🔧 Fix later: {rv.get('note') or ''}"), style="PlanHelp.TLabel",
+                          wraplength=190).pack(anchor="w")
             ticks = " ".join(CAL.TARGET_NAMES[t] for t in d["targets"])
             ttk.Label(words, text=("✔ Scheduled · " if d["state"] == "scheduled" else "") + (ticks or "nowhere"),
                       style="PlanHelp.TLabel", wraplength=190).pack(anchor="w")
