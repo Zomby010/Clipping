@@ -1285,7 +1285,9 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
 
         def work(progress):
             self._work_out_auto(snapshot, progress, share=0.05)
-            return snapshot, render.export(snapshot, ready, lambda f: progress(0.05 + 0.95 * f), self.cancel)
+            record = render.export(snapshot, ready, lambda f: progress(0.05 + 0.95 * f), self.cancel)
+            self._title_tests_for(snapshot, record)
+            return snapshot, record
 
         def done(result):
             snap, record = result
@@ -1305,6 +1307,15 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
                 self.open_folder(record["folder"])
 
         self.run_job("Exporting the full-size video…", work, done)
+
+    def _title_tests_for(self, project, record):
+        """Upgrade phase 10: 3 titles and the 3 best covers, kept for the title tests. Best effort."""
+        try:
+            from clipping.analytics import titles
+            record["title_options"] = titles.options_for(project, dict(self.settings))
+            record["cover_options"] = titles.cover_options(record["path"], record["folder"])
+        except Exception:  # noqa: BLE001 - never stop an export
+            pass
 
     def change_ready_root(self):
         path = filedialog.askdirectory(title="Where should finished videos go?", initialdir=self.ready_root)

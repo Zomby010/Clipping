@@ -425,6 +425,10 @@ def schedule(actions: list[dict], root: str, test: bool = False, youtube_factory
                                    youtube_url=out["youtube_url"],
                                    youtube_scheduled_publish_utc=out["scheduled_publish_utc"],
                                    youtube_uploaded_at_utc=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+                    if not test:                      # phase 10: title and cover tests start with the first title
+                        from clipping.analytics import titles as TT
+                        TT.start(out["video_id"], a["channel"], row.get("title_options") or [],
+                                 row.get("cover_options") or [], a["when"].replace(tzinfo=None))
                     res["ok"].append(f"YouTube {out['youtube_url']}")
                 else:
                     client = postiz_client or PZ.Client()

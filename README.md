@@ -209,6 +209,14 @@ python clipping_home.py                  # or the "Clipping" icon on the Desktop
 2. Each slot shows the cover, title, length, its green, amber or red check (hover for the reason) and where it will go. **Week** shows 7 days at once.
 3. **Schedule the day** first shows what would go where and when. Nothing is sent until you press **Yes, schedule**. YouTube gets the video as private with a publish time (kids Shorts are marked made for kids); TikTok, Reels and Facebook go through Postiz. A Short is never sent to YouTube twice. Tick **Private test** to send one only to yourself.
 
+### Earnings, best times and title tests
+
+**Earnings** on Home shows what each channel earned today, this week and this month in KSh, with views and watch time, the best 10 Shorts of the week (by earnings or by views) and which source creators earn most per Short. YouTube's numbers are 2 to 3 days behind. A channel that is not earning yet says "Not earning yet", never KSh 0. The dollar rate is fetched once a day from a free service; if that fails, the rate you type at the bottom of the screen is used, and the screen says which one it used. The numbers are fetched by themselves when Home opens and the last fetch is over 20 hours old, or with **Fetch now**.
+
+1. **Sign in once per channel** (read-only for earnings): `python youtube_uploader/generate_youtube_token.py --channel "GTA 6"`. In the browser pick the Google account that owns that channel and press Allow. Add `--titles` only if the app may swap that channel's titles and covers. The old single token keeps working for uploads.
+2. **Best times**: after 4 weeks of posts, Today's plan may suggest moving a slot an hour toward the time your own posts do best in their first 48 hours. Nothing moves until you press **Yes, move it**.
+3. **Title and cover tests**: at export Claude writes 3 titles and the 3 best covers are kept; the first of each goes out. After 24 hours and again at 48, a Short below that channel's usual views at the same age (the median of its last 20 Shorts) gets the next title and cover. The first swap on each channel asks you; tick **Swap titles by itself** to let it carry on alone. If YouTube refuses a cover on a Short, only the title is swapped. The Earnings screen sums up what won ("questions beat statements on Sports, 7 tests").
+
 ## 🌙 Jobs, Work tonight and the watch folder
 
 Long jobs (making clips, exports, downloads) can wait for the night, when the laptop is free and data may be cheaper. Press **Jobs…** on Home, in the Studio (next to Stop) or in the Clip Editor (Export tab).

@@ -19,6 +19,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 
 import tkinter as tk
 from tkinter import ttk
@@ -131,18 +132,20 @@ class HomeApp:
     APP_NAME = APP_NAME
     COLORS = COLORS
 
-    def __init__(self, root: tk.Tk, launch_fn=None, open_fn=None, summary_fn=None, now_fn=None):
+    def __init__(self, root: tk.Tk, launch_fn=None, open_fn=None, summary_fn=None, now_fn=None, fetch_enabled=None):
         self.root = root
         self.launch = launch_fn or launch
         self.open_path = open_fn or open_path
         self.summary_fn = summary_fn or summary
         self.now_fn = now_fn or _dt.datetime.now
+        self.fetch_enabled = (summary_fn is None) if fetch_enabled is None else fetch_enabled   # not in tests
         self.look = theme.load()
         self._refresh_job = None
         root.title(APP_NAME)
         root.geometry("1000x620")
         root.minsize(820, 580)
         self.build()
+        root.after(1500, self._morning_fetch)
         root.bind("<FocusIn>", self._on_focus, add="+")
 
     # ------------------------------------------------------------------ look
@@ -270,11 +273,40 @@ class HomeApp:
                   style="Help.TLabel").pack(anchor="w")
         self.plan_button = ttk.Button(inner, text="Open the plan", style="Start.TButton", command=self.open_plan)
         self.plan_button.pack(side="right")
+        self.earn_button = ttk.Button(inner, text="Earnings", command=self.open_earnings)   # upgrade phase 10
+        self.earn_button.pack(side="right", padx=(0, 8))
 
     def open_plan(self):
         from clipping.plan import gui as PG
         self.plan_window = PG.PlanWindow(self.root, self.base_font)
         return self.plan_window
+
+    def open_earnings(self):
+        from clipping.analytics import gui as AG
+        self.earnings_window = AG.EarningsWindow(self.root, self.base_font)
+        return self.earnings_window
+
+    def _morning_fetch(self):
+        """Upgrade phase 10: when the last fetch is over 20 hours old, fetch earnings in the background.
+        Quiet: no sign-in or no internet just means nothing is fetched."""
+        if getattr(self, "_fetching", False) or not self.fetch_enabled:
+            return
+        try:
+            from clipping.analytics import youtube as YT
+            if not YT.is_due():
+                return
+        except Exception:
+            return
+        self._fetching = True
+
+        def work():
+            try:
+                from clipping.analytics import titles
+                YT.fetch_all()
+                titles.check_due()
+            except Exception:
+                pass
+        threading.Thread(target=work, daemon=True).start()
 
     def open_jobs(self):
         from clipping.gui import jobs_window as JW
