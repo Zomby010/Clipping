@@ -67,6 +67,8 @@ API_KEYS = [
     ("PEXELS_API_KEY", "Pexels API key (for B-roll stock footage)", "https://www.pexels.com/api/"),
     ("HF_TOKEN", "Hugging Face token (podcast split-screen, ClipsAI follow the speaker)", "https://huggingface.co/settings/tokens"),
     ("NVIDIA_API_KEY", "NVIDIA API key (only if AI provider is nvidia)", "https://build.nvidia.com/"),
+    ("YOUTUBE_API_KEY", "YouTube Data API key (the morning trend finder)",
+     "https://console.cloud.google.com/apis/library/youtube.googleapis.com"),
     ("POSTIZ_API_KEY", "Postiz API key (posting to TikTok, Reels, YouTube, Facebook)",
      "https://docs.postiz.com/public-api"),
     ("POSTIZ_URL", "Postiz address (only for your own Postiz server)", "https://docs.postiz.com/quickstart"),
