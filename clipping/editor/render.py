@@ -43,6 +43,27 @@ class Quality:
 PREVIEW = Quality(540, 960, "ultrafast", 30, "96k")
 EXPORT = Quality(1080, 1920, "veryfast", 20, "192k")
 
+# Phase E: other shapes. project.shape picks one; 9:16 is the default (and every older edit).
+SHAPES = {"9:16": (1080, 1920), "1:1": (1080, 1080), "4:5": (1080, 1350), "16:9": (1920, 1080)}
+
+
+def shape_of(project) -> str:
+    shape = getattr(project, "shape", "9:16") or "9:16"
+    return shape if shape in SHAPES else "9:16"
+
+
+def export_quality(project) -> Quality:
+    w, h = SHAPES[shape_of(project)]
+    return EXPORT if (w, h) == (EXPORT.width, EXPORT.height) else Quality(w, h, EXPORT.preset, EXPORT.crf,
+                                                                         EXPORT.audio_bitrate, EXPORT.fps)
+
+
+def preview_quality(project) -> Quality:
+    w, h = SHAPES[shape_of(project)]
+    w, h = w // 2 // 2 * 2, h // 2 // 2 * 2
+    return PREVIEW if (w, h) == (PREVIEW.width, PREVIEW.height) else Quality(w, h, PREVIEW.preset, PREVIEW.crf,
+                                                                            PREVIEW.audio_bitrate, PREVIEW.fps)
+
 # Approximate areas covered by platform buttons and text on a 9:16 video
 # (fractions of width/height). Shown on the preview so captions avoid them.
 SAFE_ZONES = (
@@ -266,9 +287,18 @@ def build_command(project: Project, out_path: str, q: Quality = EXPORT,
         for j, r in enumerate(visuals.cutaways):
             cmd += _overlay_input(r, q.fps)
             reaction_inputs.append((k, r))
-            parts.append(f"[{k}:v]setpts=PTS-STARTPTS+{_num(r.start)}/TB,fps={q.fps},"
-                         f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
-                         f"format=yuv420p,setsar=1[rcut{j}]")
+            fit = (f"setpts=PTS-STARTPTS+{_num(r.start)}/TB,fps={q.fps},"
+                   f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}")
+            if r.key:            # phase E: green screen
+                parts.append(f"[{k}:v]{fit},{r.key},format=yuva420p,setsar=1[rcut{j}]")
+            elif r.cutout:       # phase E: background removed with its mask
+                k += 1
+                cmd += ["-t", _num(r.end - r.start), "-i", r.cutout]
+                parts.append(f"[{k - 1}:v]{fit},format=yuva420p,setsar=1[rcv{j}]")
+                parts.append(f"[{k}:v]{fit},format=gray,setsar=1[rcm{j}]")
+                parts.append(f"[rcv{j}][rcm{j}]alphamerge[rcut{j}]")
+            else:
+                parts.append(f"[{k}:v]{fit},format=yuv420p,setsar=1[rcut{j}]")
             parts.append(f"[{last}][rcut{j}]overlay=0:0:eof_action=pass:"
                          f"enable='between(t,{_num(r.start)},{_num(r.end)})'[vcut{j}]")
             last, k = f"vcut{j}", k + 1
@@ -276,13 +306,25 @@ def build_command(project: Project, out_path: str, q: Quality = EXPORT,
             x, y, bw, bh = r.rect
             cmd += _overlay_input(r, q.fps)
             reaction_inputs.append((k, r))
-            parts.append(f"[{k}:v]setpts=PTS-STARTPTS+{_num(r.start)}/TB,fps={q.fps},"
-                         f"scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},"
-                         f"format=yuva420p[rbox{j}]")
-            k += 1
-            cmd += ["-loop", "1", "-framerate", str(q.fps), "-t", _num(r.end - r.start), "-i", r.mask_png]
-            parts.append(f"[{k}:v]setpts=PTS-STARTPTS+{_num(r.start)}/TB,format=gray[rmask{j}]")
-            parts.append(f"[rbox{j}][rmask{j}]alphamerge[rround{j}]")
+            fit = (f"setpts=PTS-STARTPTS+{_num(r.start)}/TB,fps={q.fps},"
+                   f"scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh}")
+            if r.key:            # phase E: green screen, no box
+                parts.append(f"[{k}:v]{fit},{r.key},format=yuva420p[rround{j}]")
+                k += 1
+            elif r.cutout:       # phase E: the person only, no box
+                cmd += ["-t", _num(r.end - r.start), "-i", r.cutout]
+                parts.append(f"[{k}:v]{fit},format=yuva420p[rbox{j}]")
+                parts.append(f"[{k + 1}:v]{fit},format=gray[rmask{j}]")
+                parts.append(f"[rbox{j}][rmask{j}]alphamerge[rround{j}]")
+                k += 2
+            else:
+                parts.append(f"[{k}:v]{fit},format=yuva420p[rbox{j}]")
+                k += 1
+                cmd += ["-loop", "1", "-framerate", str(q.fps), "-t", _num(r.end - r.start), "-i", r.mask_png]
+                parts.append(f"[{k}:v]setpts=PTS-STARTPTS+{_num(r.start)}/TB,format=gray[rmask{j}]")
+                parts.append(f"[rbox{j}][rmask{j}]alphamerge[rround{j}]")
+                k += 1
+            k -= 1
             parts.append(f"[{last}][rround{j}]overlay={x}:{y}:eof_action=pass:"
                          f"enable='between(t,{_num(r.start)},{_num(r.end)})'[vcor{j}]")
             last, k = f"vcor{j}", k + 1
@@ -303,6 +345,16 @@ def build_command(project: Project, out_path: str, q: Quality = EXPORT,
                 parts.append(f"[{last}][{k}:v]overlay=x={mark.x}:y={mark.y}:eof_action=repeat:"
                              f"enable='between(t,{_num(mark.start)},{_num(mark.end)})'[vmk{j}]")
             last, k = f"vmk{j}", k + 1
+        for j, st in enumerate(visuals.stickers):        # phase E
+            if st.path.lower().endswith(".gif"):
+                cmd += ["-ignore_loop", "0", "-t", _num(st.end - st.start), "-i", st.path]
+            else:
+                cmd += ["-loop", "1", "-framerate", str(q.fps), "-t", _num(st.end - st.start), "-i", st.path]
+            parts.append(f"[{k}:v]fps={q.fps},scale={st.w}:{st.h},format=rgba,"
+                         f"setpts=PTS-STARTPTS+{_num(st.start)}/TB[stk{j}]")
+            parts.append(f"[{last}][stk{j}]overlay=x={st.x}:y={st.y}:eof_action=pass:"
+                         f"enable='between(t,{_num(st.start)},{_num(st.end)})'[vstk{j}]")
+            last, k = f"vstk{j}", k + 1
         if visuals.logo is not None:
             if visuals.logo.alpha:
                 cmd += ["-loop", "1", "-framerate", str(q.fps), "-t", _num(project.total_length), "-i", visuals.logo.png]
@@ -340,7 +392,7 @@ def build_command(project: Project, out_path: str, q: Quality = EXPORT,
         "-c:a", "aac", "-b:a", q.audio_bitrate, "-ar", "48000",
         "-movflags", "+faststart",
     ]
-    if q is EXPORT:
+    if q.preset == EXPORT.preset:
         cmd += ["-profile:v", "high"]
     cmd.append(out_path)
     return cmd
@@ -574,6 +626,9 @@ def edit_fingerprint(project: Project, q: Quality, voices: "list[dict] | None" =
         "stab": [__import__("clipping.editor.motion", fromlist=["x"]).stab_filter(project, s) for s in project.segments],
         "text": text_layers.fingerprint_data(project),
         "visuals": overlays.fingerprint_data(project),
+        "cutouts": [bool(__import__("clipping.editor.cutout", fromlist=["x"]).ready_mask(project, o))
+                    for o in project.overlays if o.get("cutout")],
+        "shape": shape_of(project),
         "audio": audio_mix.fingerprint_data(project),
         "sources": [[s.id, s.path, os.path.getmtime(s.path) if os.path.exists(s.path) else 0]
                     for s in project.sources],
@@ -590,6 +645,11 @@ def edit_fingerprint(project: Project, q: Quality, voices: "list[dict] | None" =
 # The export still makes everything in one pass from the original videos, with
 # the same filters, so it looks and sounds the same.
 PIECE_QUALITY = Quality(PREVIEW.width, PREVIEW.height, "ultrafast", 20, "96k")
+
+
+def piece_quality(project) -> Quality:
+    q = preview_quality(project)
+    return Quality(q.width, q.height, PIECE_QUALITY.preset, PIECE_QUALITY.crf, PIECE_QUALITY.audio_bitrate, q.fps)
 KEEP_PIECES = 80
 PIECE_WORKERS = 2
 
@@ -622,10 +682,11 @@ def piece_command(project: Project, seg: Segment, out_path: str, q: Quality = PI
             "-r", str(q.fps), "-c:a", "pcm_s16le", "-ar", "48000", out_path]
 
 
-def clean_frame(project: Project, edit_time: float, out_png: str, q: Quality = PREVIEW) -> str:
+def clean_frame(project: Project, edit_time: float, out_png: str, q: Quality | None = None) -> str:
     """One picture of the cut at ``edit_time``: the framed moment only, without
     text, reactions or the logo (Place mode draws those itself)."""
     from clipping.editor import timeline as TL
+    q = q or preview_quality(project)
     total = project.total_length
     hit = TL.edit_to_source(project.segments, min(max(0.0, edit_time), max(0.0, total - 1e-3)))
     if hit is None:
@@ -671,7 +732,7 @@ def make_pieces(project: Project, project_dir: str, on_progress=None, cancel=Non
     os.makedirs(folder, exist_ok=True)
     paths, todo = [], []
     for seg in project.segments:
-        path = os.path.join(folder, f"piece-{piece_fingerprint(project, seg)}.mkv")
+        path = os.path.join(folder, f"piece-{piece_fingerprint(project, seg, piece_quality(project))}.mkv")
         paths.append(path)
         if os.path.exists(path) and os.path.getsize(path) > 0:
             os.utime(path)          # recently used: keep it
@@ -690,7 +751,7 @@ def make_pieces(project: Project, project_dir: str, on_progress=None, cancel=Non
                 if on_progress:
                     on_progress(min(1.0, sum(shares.values()) / total))
 
-        run(piece_command(project, seg, tmp), seg.length, step, cancel, log)
+        run(piece_command(project, seg, tmp, piece_quality(project)), seg.length, step, cancel, log)
         os.replace(tmp, path)
 
     # Two at a time: decoding a big video is partly single-threaded, so this
@@ -745,7 +806,12 @@ def make_preview(project: Project, project_dir: str, on_progress=None, cancel=No
     for w in motion.ensure_stabilised(project, None, cancel, log):
         if log:
             log(w)
-    out = os.path.join(folder, f"preview-{edit_fingerprint(project, PREVIEW, voices)}.mp4")
+    from clipping.editor import cutout          # phase E: background removed from reactions (kept)
+    for w in cutout.ensure_masks(project, None, cancel):
+        if log:
+            log(w)
+    pq = preview_quality(project)          # phase E: the edit's shape
+    out = os.path.join(folder, f"preview-{edit_fingerprint(project, pq, voices)}.mp4")
     timings = timings if timings is not None else {}
     if os.path.exists(out) and os.path.getsize(out) > 0:
         if on_progress:
@@ -774,9 +840,9 @@ def make_preview(project: Project, project_dir: str, on_progress=None, cancel=No
     tmp = out + ".part.mp4"
     t2 = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="clipedit_") as work:
-        layers = text_layers_for(project, PREVIEW, work, fonts, log)
-        visuals = visual_layers_for(project, PREVIEW, work, log)
-        run(build_command(project, tmp, PREVIEW, layers, visuals, voices,
+        layers = text_layers_for(project, pq, work, fonts, log)
+        visuals = visual_layers_for(project, pq, work, log)
+        run(build_command(project, tmp, pq, layers, visuals, voices,
                           pieces=None if joined else pieces, joined=joined),
             project.total_length, part(0.5, 1.0), cancel, log)
     timings["final"] = round(time.monotonic() - t2, 2)
@@ -811,11 +877,16 @@ def export(project: Project, ready_root: str, on_progress=None, cancel=None, log
     for w in motion.ensure_stabilised(project, None, cancel, log):
         if log:
             log(w)
+    from clipping.editor import cutout          # phase E: background removed from reactions (kept)
+    for w in cutout.ensure_masks(project, None, cancel):
+        if log:
+            log(w)
     try:
         with tempfile.TemporaryDirectory(prefix="clipedit_") as work:
-            layers = text_layers_for(project, EXPORT, work, fonts, log)
-            visuals = visual_layers_for(project, EXPORT, work, log)
-            run(build_command(project, tmp, EXPORT, layers, visuals, _voices(project)),
+            eq = export_quality(project)   # phase E: the edit's shape
+            layers = text_layers_for(project, eq, work, fonts, log)
+            visuals = visual_layers_for(project, eq, work, log)
+            run(build_command(project, tmp, eq, layers, visuals, _voices(project)),
                 project.total_length, on_progress, cancel, log)
         os.replace(tmp, out)
     except BaseException:
@@ -831,7 +902,8 @@ def export(project: Project, ready_root: str, on_progress=None, cancel=None, log
         "length": round(project.total_length, 2),
         "seconds_taken": took,
         "at": now.isoformat(timespec="seconds"),
-        "size": "1080x1920",
+        "size": "{}x{}".format(*SHAPES[shape_of(project)]),
+        "shape": shape_of(project),
         "loudness": loudness,
         "files": [os.path.basename(p) for p in [out, *extras]],
     }

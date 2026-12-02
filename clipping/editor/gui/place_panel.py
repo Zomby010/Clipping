@@ -33,7 +33,8 @@ from clipping.editor import styles as S
 from clipping.editor import text_layers as T
 
 HANDLE = 7
-BOX_COLOURS = {"hook": "#ff922b", "popup": "#ffd43b", "mark": "#da77f2", "corner": "#4dabf7", "logo": "#69db7c"}
+BOX_COLOURS = {"hook": "#ff922b", "popup": "#ffd43b", "mark": "#da77f2", "corner": "#4dabf7", "logo": "#69db7c",
+               "sticker": "#f783ac"}
 
 
 class PlacePanelMixin:
@@ -83,11 +84,12 @@ class PlacePanelMixin:
         from PIL import Image
         holder = self.player.widget.master
         hw, hh = max(200, holder.winfo_width()), max(300, holder.winfo_height())
+        sw, sh = render.SHAPES[render.shape_of(self.project)]     # phase E: the edit's shape
         dh = hh - 4
-        dw = int(dh * 9 / 16)
+        dw = int(dh * sw / sh)
         if dw > hw - 4:
             dw = hw - 4
-            dh = int(dw * 16 / 9)
+            dh = int(dw * sh / sw)
         self._pl = {"t": t, "w": dw, "h": dh, "drag": None, "images": [], "frame": None}
         with Image.open(frame_png) as im:
             self._pl["frame_img"] = im.convert("RGB").resize((dw, dh))
@@ -147,7 +149,7 @@ class PlacePanelMixin:
                 data = PL.find(self.project, it.key)
                 text = T.split_emoji(data.get("text") or "")[0].upper() or data.get("text", "")
                 style = S.POPUP_STYLE if it.kind == "popup" else S.HOOK_STYLE
-                size = max(8, int(style.size * self._pl["h"] / 1920 * T.item_scale(data)))
+                size = max(8, int(style.size * S.text_scale(self._pl["w"], self._pl["h"]) * T.item_scale(data)))
                 colour = "#ffe600" if it.kind == "popup" else "white"
                 font = ("Anton", -size)
                 for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2)):
@@ -178,6 +180,11 @@ class PlacePanelMixin:
                     return ImageTk.PhotoImage(im.resize((max(1, it.w), max(1, it.h))), master=self.root)
             if it.kind == "logo":
                 with Image.open(self.project.logo["path"]) as im:
+                    im = im.convert("RGBA").resize((max(1, it.w), max(1, it.h)))
+                    return ImageTk.PhotoImage(im, master=self.root)
+            if it.kind == "sticker":
+                data = PL.find(self.project, it.key)
+                with Image.open(data["path"]) as im:
                     im = im.convert("RGBA").resize((max(1, it.w), max(1, it.h)))
                     return ImageTk.PhotoImage(im, master=self.root)
             if it.kind == "corner":

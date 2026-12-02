@@ -11,6 +11,12 @@ All notable changes to the **OpenSource Clipping** project will be documented in
 ## [Unreleased]
 
 ### Added
+- Clip Editor phase E, **extras**:
+  - **Shapes** 1:1, 4:5 and 16:9 as well as 9:16 (`Project.shape`), with **Export in several shapes**. Text keeps the same size for tall videos and scales by area for the others (`styles.text_scale`).
+  - **Stickers** from `assets/stickers/` (18 starter stickers made by `scripts/make_stickers.py`) and your own; anchored to their moment and placed with Place on video.
+  - **Green screen** (chromakey) and **background removal** (MediaPipe selfie model, downloaded once on request) for reactions laid over the video (`cutout.py`).
+  - **Caption translation** with Claude, keeping the original; show the original, the translation or both; `captions.<language>.srt` on export (`translate.py`).
+  - **Template gallery**: named templates with a picture in `My Edits/Templates/Gallery/`, apply or delete (`templates.save_named`, `apply_full`).
 - Clip Editor phase D, **motion and effects**:
   - **Visual effects**: shake, glitch, blur, flash and zoom punch, anchored to their moment (`overlays` type `effect`, `motion.py`).
   - **Keyframes**: zoom, position and volume per moment (`Segment.keys`), opacity for pop-ups, arrows, circles and the logo (`opacity_keys`); straight lines in between.

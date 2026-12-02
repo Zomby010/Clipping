@@ -161,6 +161,8 @@ class Project:
     review: dict = field(default_factory=dict)          # {"suggestions": [...], "at": ...}
     defaults: dict = field(default_factory=dict)        # {"framing": "fit_blur"}
     exports: list[dict] = field(default_factory=list)
+    # --- phase E: the video's shape ("9:16", "1:1", "4:5", "16:9"), stickers live in overlays ---
+    shape: str = "9:16"
     created: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
     version: int = PROJECT_VERSION
 

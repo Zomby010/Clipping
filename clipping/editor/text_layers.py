@@ -100,7 +100,7 @@ def _geometry(style: S.CaptionStyle, w: int, h: int) -> tuple[int, int, int, int
 
 
 def _style_line(name: str, st: S.CaptionStyle, w: int, h: int) -> str:
-    k = h / 1920
+    k = S.text_scale(w, h)
     align, ml, mr, mv = _geometry(st, w, h)
     return (f"Style: {name},{st.font},{max(8, int(st.size * k))},{ass_colour(st.colour)},"
             f"{ass_colour(st.colour)},{ass_colour(st.outline_colour)},{ass_colour('000000', 0x80)},"
@@ -129,7 +129,7 @@ def _box_style_line(w: int, h: int, colour: str = BOX_COLOUR) -> str:
     box = ass_colour(colour)
     parts[3] = parts[4] = ass_colour(box_text_colour(colour))
     parts[5] = parts[6] = box                     # outline and shadow colour
-    parts[15], parts[16], parts[17] = "3", str(round(14 * h / 1920, 2)), "0"
+    parts[15], parts[16], parts[17] = "3", str(round(14 * S.text_scale(w, h), 2)), "0"
     return ",".join(parts)
 
 
@@ -138,15 +138,24 @@ def _case(text: str, st: S.CaptionStyle) -> str:
 
 
 def caption_events(project, st: S.CaptionStyle) -> list[str]:
+    from clipping.editor import translate   # phase E: show the translation, or both
+    mode = translate.show_mode(project)
     events = []
     for cap in C.visible(project):
         words = [w for w in cap["words"] if w.get("start") is not None]
         plain = [_case(split_emoji(w["word"])[0], st) for w in words]
         if not any(plain):
             continue
+        other = translate.current(cap) if mode != "original" else ""
+        if other and mode == "translation":
+            text = ass_text(_case(split_emoji(other)[0], st))
+            events.append(f"Dialogue: 0,{ass_time(cap['start'])},{ass_time(cap['end'])},Caption,,0,0,0,,{text}")
+            continue
+        under = (f"\\N{{\\fscx72\\fscy72\\c{ass_colour('FFFFFF')}}}{ass_text(_case(split_emoji(other)[0], st))}"
+                 if other else "")
         if not st.word_highlight:
             text = ass_text(" ".join(p for p in plain if p))
-            events.append(f"Dialogue: 0,{ass_time(cap['start'])},{ass_time(cap['end'])},Caption,,0,0,0,,{text}")
+            events.append(f"Dialogue: 0,{ass_time(cap['start'])},{ass_time(cap['end'])},Caption,,0,0,0,,{text}{under}")
             continue
         for i, w in enumerate(words):
             start = w["start"]
@@ -160,7 +169,7 @@ def caption_events(project, st: S.CaptionStyle) -> list[str]:
                     continue
                 p = ass_text(p)
                 parts.append(f"{{\\c{ass_colour(colour)}}}{p}{{\\c{ass_colour(st.colour)}}}" if j == i else p)
-            events.append(f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Caption,,0,0,0,,{' '.join(parts)}")
+            events.append(f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Caption,,0,0,0,,{' '.join(parts)}{under}")
     return events
 
 
@@ -350,7 +359,7 @@ def emoji_marks(project, w: int, h: int, workdir: str, font_path: str | None) ->
     hook_plain, hook_emoji = split_emoji(hook.get("text", ""))
     if hook_emoji:
         secs = hook_seconds(hook)
-        size = int(S.HOOK_STYLE.size * h / 1920 * item_scale(hook))
+        size = int(S.HOOK_STYLE.size * S.text_scale(w, h) * item_scale(hook))
         # Below the hook text: estimate how many lines it wraps to.
         chars_per_line = max(6, int((0.84 * w) / (0.52 * size)))
         lines = max(1, -(-len(hook_plain) // chars_per_line)) if hook_plain else 0
@@ -365,7 +374,7 @@ def emoji_marks(project, w: int, h: int, workdir: str, font_path: str | None) ->
         if not emoji:
             continue
         fx, fy = popup_xy(o)
-        size = int(S.POPUP_STYLE.size * h / 1920 * item_scale(o))
+        size = int(S.POPUP_STYLE.size * S.text_scale(w, h) * item_scale(o))
         cy = int(fy * h - (size * 1.2 if plain else 0))
         wanted.append((emoji, int(fx * w), cy, int(size * 1.15), float(o["start"]), float(o["end"]), "", ""))
     if not wanted:
