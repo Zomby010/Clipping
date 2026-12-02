@@ -137,12 +137,62 @@ TRANSITIONS = ("cut", "fade", "dissolve", "slide", "zoom")
 TRANSITION_SECONDS = (0.2, 1.0)
 
 
+RAMP_STEPS = 8   # a speed ramp is played as this many small steps (phase D)
+
+
+def ramp_steps(seg) -> list[tuple[float, float, float]]:
+    """[(source start, source end, speed)] for a moment whose speed ramps from
+    ``speed`` to ``speed_to`` (phase D); one step for a steady moment."""
+    a, b = seg.source_in, seg.source_out
+    s0 = seg.speed if seg.speed and seg.speed > 0 else 1.0
+    s1 = getattr(seg, "speed_to", None)
+    if not s1 or s1 <= 0 or abs(s1 - s0) < 1e-3:
+        return [(a, b, s0)]
+    n = RAMP_STEPS
+    step = (b - a) / n
+    return [(a + k * step, a + (k + 1) * step, s0 + (s1 - s0) * (k + 0.5) / n) for k in range(n)]
+
+
 def piece_length(seg) -> float:
     """How long one moment lasts on its own (a freeze frame lasts its hold time)."""
     hold = float(getattr(seg, "freeze", 0.0) or 0.0)
     if hold > 0:
         return hold
+    steps = ramp_steps(seg)
+    if len(steps) > 1:
+        return sum((b - a) / sp for a, b, sp in steps)
     return segment_length(seg.source_in, seg.source_out, seg.speed)
+
+
+def local_to_source(seg, local: float) -> float:
+    """Source time shown ``local`` seconds into a moment (speed ramp and reverse aware)."""
+    if getattr(seg, "freeze", 0):
+        return seg.source_in
+    if getattr(seg, "reverse", False):
+        local = piece_length(seg) - local
+    t = 0.0
+    for a, b, sp in ramp_steps(seg):
+        d = (b - a) / sp
+        if local <= t + d:
+            return a + (local - t) * sp
+        t += d
+    return seg.source_out
+
+
+def source_to_local(seg, source_time: float) -> float:
+    """Seconds into a moment at which ``source_time`` shows (clamped to the moment)."""
+    if getattr(seg, "freeze", 0):
+        return 0.0
+    st = min(max(source_time, seg.source_in), seg.source_out)
+    local = 0.0
+    for a, b, sp in ramp_steps(seg):
+        if st <= b:
+            local += (st - a) / sp
+            break
+        local += (b - a) / sp
+    if getattr(seg, "reverse", False):
+        local = piece_length(seg) - local
+    return local
 
 
 def overlap(segments, index: int) -> float:
@@ -187,19 +237,14 @@ def edit_to_source(segments, edit_time: float) -> tuple[int, float] | None:
     (during a transition, the moment that is ending)."""
     for p in layout(segments):
         if p.edit_start <= edit_time < p.edit_end:
-            if getattr(segments[p.index], "freeze", 0):
-                return p.index, p.source_in
-            return p.index, p.source_in + (edit_time - p.edit_start) * p.speed
+            return p.index, local_to_source(segments[p.index], edit_time - p.edit_start)
     return None
 
 
 def source_to_edit(segments, index: int, source_time: float) -> float:
     """Edit time of ``source_time`` inside segment ``index`` (clamped to it)."""
     p = layout(segments)[index]
-    if getattr(segments[index], "freeze", 0):
-        return p.edit_start
-    clamped = min(max(source_time, p.source_in), p.source_out)
-    return p.edit_start + (clamped - p.source_in) / p.speed
+    return p.edit_start + source_to_local(segments[index], source_time)
 
 
 def length_report(seconds: float) -> dict:

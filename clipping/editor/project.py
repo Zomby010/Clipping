@@ -114,6 +114,15 @@ class Segment:
     # --- end phase B ---
     # --- phase C: noise reduction of the moment's own sound: "", light, medium, strong ---
     denoise: str = ""
+    # --- phase D: motion ---
+    speed_to: float | None = None  # a speed ramp: from ``speed`` at the start to this at the end
+    reverse: bool = False          # plays backwards (up to 15 s)
+    flip: str = ""                 # "h" (left-right), "v" (upside down) or "hv"
+    rotate: int = 0                # 0, 90, 180 or 270 degrees clockwise
+    stabilise: bool = False        # steady a shaky moment (worked out once, see motion.py)
+    # keyframes, seconds into the moment: [{"t": 1.2, "zoom": 1.4, "x": 0.6, "y": 0.5, "volume": 0.5}]
+    keys: list = field(default_factory=list)
+    # --- end phase D ---
 
     @property
     def length(self) -> float:
@@ -186,6 +195,8 @@ class Project:
             if not os.path.exists(src.path):
                 out.append(f"The video '{src.name or src.path}' can't be found at {src.path}.")
         out += timeline.validate(self.segments, {s.id: s.duration for s in self.sources})
+        from clipping.editor import motion   # phase D: reverse length, ramp speeds
+        out += motion.problems(self)
         return out
 
     # ---------------------------------------------------------------- editing
@@ -469,6 +480,7 @@ def add_freeze(project: Project, edit_time: float, hold: float = 1.5) -> Segment
     still.id = _new_id("seg")
     still.source_in, still.source_out = frame, round(frame + 0.04, 3)
     still.speed, still.freeze, still.join = 1.0, hold, "cut"
+    still.speed_to, still.reverse, still.keys = None, False, []     # phase D: a still has no motion
     still.whole_clip, still.captioned, still.split_here = False, True, did_split
     project.segments.insert(at, still)
     return still

@@ -194,6 +194,9 @@ class TimelineMixin:
             if x1 - x0 > 18:
                 c.create_text((x0 + x1) / 2, moments_y + LANE_H / 2, text=str(p.index + 1), fill=colors["text"],
                               font=(self.base_font[0], 9, "bold"))
+            for key in seg.keys or []:          # phase D: keyframes as small diamonds
+                kx, ky = x_of(p.edit_start + float(key["t"])), moments_y + LANE_H - 3
+                c.create_polygon(kx, ky - 3, kx + 3, ky, kx, ky + 3, kx - 3, ky, fill="#5f3dc4", outline="")
             d = timeline.overlap(self.project.segments, p.index)   # phase B: a transition overlaps the two
             if d > 0:
                 c.create_rectangle(x0, moments_y, x_of(p.edit_start + d), moments_y + LANE_H, fill="#1971c2",

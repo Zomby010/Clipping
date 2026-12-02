@@ -29,7 +29,7 @@ SPOT_NAMES = (("Top left", (0.24, 0.18)), ("Top", (0.46, 0.18)), ("Top right", (
 COLOUR_NAMES = (("Red", "red"), ("Yellow", "yellow"), ("White", "white"))
 LANE_COLOURS = {"music": ("#d3f9d8", "#2f9e44"), "sfx": ("#fff3bf", "#e67700"),
                 "cutaway": ("#ffd8a8", "#e8590c"), "corner": ("#d0ebff", "#1971c2"),
-                "mark": ("#eebefa", "#9c36b5")}
+                "mark": ("#eebefa", "#9c36b5"), "effect": ("#c5f6fa", "#0c8599")}
 
 
 def _listbox(parent, font, height=5):
@@ -581,7 +581,7 @@ class SoundPanelsMixin:
             c.create_rectangle(x, y + 2, x + 6, y + lane_h - 2, fill=fill, outline=line)
         y = lane_y("Reactions")
         for o in O.anchored(self.project):
-            key = o.get("style", "cutaway") if o["type"] == "reaction" else "mark"
+            key = o.get("style", "cutaway") if o["type"] == "reaction" else "effect" if o["type"] == "effect" else "mark"
             fill, line = LANE_COLOURS[key]
             x0, x1 = x_of(float(o["start"])), x_of(float(o["end"]))
             c.create_rectangle(x0 + 1, y + 2, max(x0 + 4, x1 - 1), y + lane_h - 2, fill=fill, outline=line)
