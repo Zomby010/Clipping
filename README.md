@@ -201,6 +201,14 @@ python clipping_home.py                  # or the "Clipping" icon on the Desktop
 - **Jobs…** opens the job list and Work tonight; **Waiting for you** also shows the jobs waiting and the morning report.
 - **Channel colour** (Kids, Sports, GTA 6 or all channels) and **Dark look** change every app. Windows that are open change the next time you open them. The choice is kept in `look_settings.json`.
 
+### Today's plan
+
+**Open the plan** on Home shows the day's posts: Kids, Sports and GTA 6 (and "Other", if you switch it on in **Settings…**), two slots each, at 12:30 and 19:30 Nairobi time by default. Each slot's time can be changed, and the Lagos and Johannesburg times show beside it.
+
+1. **Fill the day** puts unposted Shorts from `Ready to post/upload_manifest.json` into the empty slots, oldest first, never the same source moment twice in a day. Drag a Short onto another slot to swap them, or press **Pick…** to choose one.
+2. Each slot shows the cover, title, length, its green, amber or red check (hover for the reason) and where it will go. **Week** shows 7 days at once.
+3. **Schedule the day** first shows what would go where and when. Nothing is sent until you press **Yes, schedule**. YouTube gets the video as private with a publish time (kids Shorts are marked made for kids); TikTok, Reels and Facebook go through Postiz. A Short is never sent to YouTube twice. Tick **Private test** to send one only to yourself.
+
 ## 🌙 Jobs, Work tonight and the watch folder
 
 Long jobs (making clips, exports, downloads) can wait for the night, when the laptop is free and data may be cheaper. Press **Jobs…** on Home, in the Studio (next to Stop) or in the Clip Editor (Export tab).

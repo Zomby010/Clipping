@@ -270,6 +270,22 @@ def waiting_rows(rows: list[dict], channels: list[dict]) -> list[dict]:
     return out
 
 
+def send_row(client: Client, row: dict, targets: list[dict], when: datetime | None,
+             tiktok_privacy: str = "PUBLIC_TO_EVERYONE", youtube_visibility: str = "public") -> None:
+    """Upload the video and make one scheduled post on every target channel. The row
+    (an upload list entry) remembers what was sent, so it is never sent there twice.
+    The caller saves the list."""
+    media = row.get("postiz_media") or client.upload(row["video_path"])
+    row["postiz_media"] = media
+    result = client.create_post(build_post(row, targets, media, when, tiktok_privacy, youtube_visibility))
+    ids = {str(r.get("integration")): r.get("postId") for r in result if isinstance(r, dict)}
+    stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    sent = row.setdefault("postiz", {})
+    for c in targets:
+        sent[str(c["id"])] = {"channel": short_name(c), "name": c.get("name"), "post_id": ids.get(str(c["id"])),
+                              "when": when.isoformat() if when else "now", "sent_at": stamp}
+
+
 def send_manifest(ready_root: str, channels: list[str] | None = None, start=None, every_hours: float = 12,
                   tz_name: str = DEFAULT_TZ, dry_run: bool = True, limit: int | None = None,
                   tiktok_privacy: str = "PUBLIC_TO_EVERYONE", youtube_visibility: str = "public",
@@ -302,15 +318,7 @@ def send_manifest(ready_root: str, channels: list[str] | None = None, start=None
             report.append(item)
             continue
         try:
-            media = row.get("postiz_media") or client.upload(row["video_path"])
-            row["postiz_media"] = media
-            result = client.create_post(build_post(row, targets, media, when, tiktok_privacy, youtube_visibility))
-            ids = {str(r.get("integration")): r.get("postId") for r in result if isinstance(r, dict)}
-            stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
-            sent = row.setdefault("postiz", {})
-            for c in targets:
-                sent[str(c["id"])] = {"channel": short_name(c), "name": c.get("name"),
-                                      "post_id": ids.get(str(c["id"])), "when": item["when"], "sent_at": stamp}
+            send_row(client, row, targets, when, tiktok_privacy, youtube_visibility)
             item["sent"] = True
             log(f"Sent #{row.get('rank')} {row.get('youtube_title_final')!r} -> {names} ({item['when']})")
         except PostizError as e:

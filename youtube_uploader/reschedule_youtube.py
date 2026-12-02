@@ -1,60 +1,33 @@
 #!/usr/bin/env python3
 """
-reschedule_youtube.py — Reschedule video YouTube yang masih Scheduled/Private.
+reschedule_youtube.py — change the publish times of YouTube videos that are still scheduled.
 
-FUNGSI:
-- Mengambil daftar video YouTube yang masih Scheduled di masa depan.
-- Video harus masih `private` dan punya `status.publishAt`.
-- Mengubah ulang jadwal publish menjadi interval baru, misalnya tiap 2 jam.
-- Default mode adalah DRY-RUN, jadi tidak langsung mengubah YouTube.
-- Gunakan `--apply` untuk benar-benar update jadwal di YouTube.
+WHAT IT DOES:
+- Gets the YouTube videos that are scheduled in the future (private, with `status.publishAt`).
+- Gives them new publish times at a new gap, for example every 2 hours.
+- The default is a DRY RUN: nothing changes on YouTube.
+- Add `--apply` to really change the times on YouTube.
 
-SCOPE YOUTUBE API YANG DIBUTUHKAN:
-Script ini memakai `videos.update`, jadi token OAuth harus punya minimal salah satu
-scope berikut:
+YOUTUBE API SCOPE NEEDED:
+This script uses `videos.update`, so the sign-in token needs at least one of:
 
     https://www.googleapis.com/auth/youtube
     https://www.googleapis.com/auth/youtube.force-ssl
 
-Rekomendasi untuk project ini:
-Tambahkan `youtube.force-ssl` ke `YOUTUBE_SCOPES` di `youtube_uploader.py`,
-karena scope lama seperti:
+The upload and read scopes alone are not enough to change a video's details or times.
+Add `youtube.force-ssl` to YOUTUBE_SCOPES in `youtube_uploader/uploader.py` and sign in
+again (`rm .credentials/youtube_token.json`, then `python youtube_uploader/generate_youtube_token.py`).
 
-    https://www.googleapis.com/auth/youtube.upload
-    https://www.googleapis.com/auth/youtube.readonly
+NOTES:
+- `status.publishAt` can only be set while the video is private and was never published.
+- `videos.update` costs 50 quota units per video.
+- An update with `part="status"` must send the status fields you want to keep, because
+  mutable fields that are not sent can be wiped by the YouTube API.
 
-cukup untuk upload/read, tetapi tidak cukup untuk update metadata/jadwal video.
-
-Contoh:
-
-    YOUTUBE_SCOPES = [
-        "https://www.googleapis.com/auth/youtube.upload",
-        "https://www.googleapis.com/auth/youtube.readonly",
-        "https://www.googleapis.com/auth/youtube.force-ssl",
-    ]
-
-Setelah scope diubah, token lama biasanya harus dibuat ulang:
-    rm .credentials/youtube_token.json
-
-Lalu jalankan flow login OAuth lagi agar token baru punya izin update.
-
-CATATAN PENTING:
-- `status.publishAt` hanya bisa diset kalau video masih `private` dan belum pernah
-  dipublikasikan.
-- `videos.update` memiliki biaya quota 50 unit per video.
-- Update dengan `part="status"` harus mengirim field status yang ingin dipertahankan,
-  karena field mutable yang tidak dikirim bisa dianggap dihapus oleh YouTube API.
-
-Contoh:
-    python reschedule_youtube.py
-
-Apply ke YouTube:
+Examples:
+    python reschedule_youtube.py                      # dry run
     python reschedule_youtube.py --apply
-
-Mulai dari waktu manual:
     python reschedule_youtube.py --start-local "2026-08-22 08:00" --apply
-
-Interval 2 jam:
     python reschedule_youtube.py --interval-hours 2 --apply
 """
 
@@ -96,7 +69,7 @@ def get_uploads_playlist_id(youtube):
 
     items = resp.get("items", [])
     if not items:
-        raise RuntimeError("Channel milik akun ini tidak ditemukan.")
+        raise RuntimeError("No channel was found for this account.")
 
     uploads_id = (
         items[0]
@@ -106,7 +79,7 @@ def get_uploads_playlist_id(youtube):
     )
 
     if not uploads_id:
-        raise RuntimeError("Uploads playlist tidak ditemukan.")
+        raise RuntimeError("The uploads playlist was not found.")
 
     return uploads_id
 
@@ -116,7 +89,7 @@ def chunked(items, size=50):
         yield items[i:i + size]
 
 
-def list_scheduled_videos(youtube, tz_name="Asia/Makassar", max_pages=10):
+def list_scheduled_videos(youtube, tz_name="Africa/Nairobi", max_pages=10):
     tz = ZoneInfo(tz_name)
     now_local = datetime.now(tz)
 
@@ -161,11 +134,11 @@ def list_scheduled_videos(youtube, tz_name="Asia/Makassar", max_pages=10):
                 if publish_local is None:
                     continue
 
-                # Ambil hanya video scheduled di masa depan.
+                # Only videos scheduled in the future.
                 if publish_local <= now_local:
                     continue
 
-                # Scheduled publishAt YouTube harus private.
+                # YouTube only keeps publishAt on private videos.
                 if privacy_status != "private":
                     continue
 
@@ -192,7 +165,7 @@ def build_new_schedule(items, tz_name, interval_hours, start_local=None):
     if start_local:
         first_dt = parse_local_datetime(start_local, tz_name)
     else:
-        # Default: jadwal video pertama tetap, video berikutnya dirapatkan.
+        # By default the first video keeps its time and the others follow it.
         first_dt = items[0]["old_publish_at_local"]
 
     return [
@@ -204,7 +177,7 @@ def build_new_schedule(items, tz_name, interval_hours, start_local=None):
 def make_status_body(old_status, new_publish_local):
     new_status = {}
 
-    # Preserve field status yang mutable agar update tidak menghapus setting lain.
+    # Keep the other status fields, so the update does not wipe them.
     for key in MUTABLE_STATUS_KEYS:
         if key in old_status:
             new_status[key] = old_status[key]
@@ -233,7 +206,7 @@ def update_manifest_file(manifest_file, updated_manifest_file, reschedule_rows, 
 
     manifest = load_json_file(manifest_file, default=[])
     if not isinstance(manifest, list):
-        print(f"⚠️ Manifest bukan list JSON: {manifest_file}")
+        print(f"⚠️ The upload list is not a JSON list: {manifest_file}")
         return False
 
     schedule_by_id = {
@@ -261,13 +234,13 @@ def update_manifest_file(manifest_file, updated_manifest_file, reschedule_rows, 
 
     if changed:
         save_json_file(updated_manifest_file, updated)
-        print(f"💾 Manifest ikut diupdate: {updated_manifest_file} ({changed} row)")
+        print(f"💾 Upload list updated too: {updated_manifest_file} ({changed} row)")
 
     return bool(changed)
 
 
 def print_plan(rows, tz_name):
-    print("\nRencana reschedule:")
+    print("\nReschedule plan:")
     print("-" * 90)
 
     for i, row in enumerate(rows, start=1):
@@ -275,9 +248,9 @@ def print_plan(rows, tz_name):
         new_txt = row["new_publish_at_local"].strftime("%Y-%m-%d %H:%M %Z")
 
         print(f"{i:02d}. {row['title'][:55]}")
-        print(f"    ID   : {row['video_id']}")
-        print(f"    Lama : {old_txt}")
-        print(f"    Baru : {new_txt}")
+        print(f"    ID  : {row['video_id']}")
+        print(f"    Old : {old_txt}")
+        print(f"    New : {new_txt}")
 
     print("-" * 90)
 
@@ -289,7 +262,7 @@ def build_parser():
     )
 
     p.add_argument("--token-file", default=".credentials/youtube_token.json")
-    p.add_argument("--tz-name", default="Asia/Makassar")
+    p.add_argument("--tz-name", default="Africa/Nairobi")
     p.add_argument("--interval-hours", type=int, default=2)
     p.add_argument("--start-local", default=None, help="Format: YYYY-MM-DD HH:MM")
     p.add_argument("--max-pages", type=int, default=10)
@@ -305,16 +278,16 @@ def main():
     args = build_parser().parse_args(sys.argv[1:])
 
     if not os.path.exists(args.token_file):
-        print(f"❌ Token tidak ditemukan: {args.token_file}")
+        print(f"❌ Token not found: {args.token_file}")
         sys.exit(1)
 
     if args.interval_hours <= 0:
-        print("❌ --interval-hours harus lebih dari 0.")
+        print("❌ --interval-hours must be more than 0.")
         sys.exit(1)
 
     youtube = get_youtube_service(args.token_file)
 
-    print("🔎 Mengambil video yang masih Scheduled...")
+    print("🔎 Getting the videos that are still scheduled...")
     scheduled = list_scheduled_videos(
         youtube=youtube,
         tz_name=args.tz_name,
@@ -322,7 +295,7 @@ def main():
     )
 
     if not scheduled:
-        print("ℹ️ Tidak ada video Scheduled/Private di masa depan.")
+        print("ℹ️ No scheduled private video in the future.")
         return
 
     new_times = build_new_schedule(
@@ -343,26 +316,26 @@ def main():
             "new_publish_at_utc": to_rfc3339_utc(new_dt),
         })
 
-    # Safety: jangan set jadwal terlalu dekat / sudah lewat.
+    # Safety: no new time too close or in the past.
     unsafe = [
         row for row in rows
         if row["new_publish_at_local"] <= now_local + timedelta(minutes=15)
     ]
 
     if unsafe:
-        print("❌ Ada jadwal baru yang terlalu dekat atau sudah lewat.")
-        print("   Gunakan --start-local yang lebih jauh di masa depan.")
+        print("❌ A new time is too close or already past.")
+        print("   Use a --start-local further in the future.")
         print_plan(unsafe, args.tz_name)
         sys.exit(1)
 
     print_plan(rows, args.tz_name)
 
     if not args.apply:
-        print("\n🧪 DRY-RUN saja. Belum ada perubahan di YouTube.")
-        print("   Jalankan ulang dengan --apply untuk benar-benar reschedule.")
+        print("\n🧪 DRY RUN only. Nothing changed on YouTube.")
+        print("   Run again with --apply to really reschedule.")
         return
 
-    print("\n🚀 Mulai update jadwal di YouTube...")
+    print("\n🚀 Updating the times on YouTube...")
 
     results = []
 
@@ -385,7 +358,7 @@ def main():
         except Exception as e:
             err = format_http_error(e) if isinstance(e, HttpError) else str(e)
 
-            print(f"❌ Gagal update {row['video_id']}: {err}")
+            print(f"❌ Could not update {row['video_id']}: {err}")
 
             results.append({
                 "video_id": row["video_id"],
@@ -396,7 +369,7 @@ def main():
 
     os.makedirs("outputs", exist_ok=True)
     save_json_file("outputs/youtube_reschedule_results.json", results)
-    print("💾 Log reschedule: outputs/youtube_reschedule_results.json")
+    print("💾 Reschedule log: outputs/youtube_reschedule_results.json")
 
     success_rows = [
         row for row in rows
@@ -413,7 +386,7 @@ def main():
         tz_name=args.tz_name,
     )
 
-    print("\n✅ Selesai.")
+    print("\n✅ Done.")
 
 
 if __name__ == "__main__":

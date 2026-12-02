@@ -11,6 +11,11 @@ All notable changes to the **OpenSource Clipping** project will be documented in
 ## [Unreleased]
 
 ### Added
+- Upgrade phase 9a, **daily plan and calendar** (`clipping/plan/`):
+  - **Today's plan** (card on Home): Kids, Sports and GTA 6 (and Other, in Settings), two slots a day at 12:30 and 19:30 Nairobi time, each changeable, with Lagos and Johannesburg times. Day and week views; slots and posts are kept in `clipping.db` (`plan_slots`, `plan_posts`).
+  - **Fill the day** from the upload list (oldest first, right channel, never the same source moment twice a day), drag between slots, or pick from a list. Each slot shows the cover, title, length, its phase 7 check and where it goes.
+  - **Schedule the day**: a dry run first, then **Yes, schedule**. YouTube as private with `publishAt` (kids Shorts made for kids), TikTok, Reels and Facebook through Postiz (`postiz.send_row` is now shared). A Short is never sent to YouTube twice (upload list, plan record and the results files of `run_upload.py` and `run_fb_upload.py` are checked). A **Private test** mode sends nothing public.
+  - `youtube_uploader/`: English messages, default time zone Africa/Nairobi (also the Facebook uploader), `run_upload.py` starts again without the removed safety module; command-line options unchanged.
 - Upgrade phase 8, **local languages** (`clipping/languages.py`):
   - English, Swahili, Sheng, Nigerian Pidgin and Zulu, each with what Claude is told when it writes or translates and the free voices that read it. New voices: Daudi and Rehema (Tanzanian Swahili), Themba and Thando (Zulu).
   - Clip Editor: **Language** in the Voice tab (the script is written in it; a voice that can read it is picked, and picking a voice that can't read it changes the language). Caption **Translate** adds Sheng and Pidgin and tells Claude how each is spoken.
