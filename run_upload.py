@@ -14,7 +14,11 @@ import os
 import argparse
 
 from youtube_uploader import upload_manifest_to_youtube
-from youtube_uploader.safety import load_safety_config
+try:
+    from youtube_uploader.safety import load_safety_config
+except ImportError:      # the safety checks were taken out (youtube_uploader/Safety.md)
+    def load_safety_config(_path):
+        return {}
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -31,7 +35,7 @@ def _build_parser() -> argparse.ArgumentParser:
                    help="Output JSON trace file for upload responses")
     p.add_argument("--updated-manifest", default="outputs/render_manifest_uploaded.json",
                    help="Output upgraded manifest file")
-    p.add_argument("--tz-name", default="Asia/Makassar",
+    p.add_argument("--tz-name", default="Africa/Nairobi",
                    help="Timezone for scheduling (IANA format)")
     p.add_argument("--interval-hours", type=int, default=24,
                    help="Delay interval between uploads (minimum enforced by safety config)")
@@ -68,17 +72,17 @@ def main():
         os.makedirs(creds_dir, exist_ok=True)
 
     if not os.path.exists(args.token_file):
-        print(f"❌ ERROR: File kredensial tidak ditemukan di '{args.token_file}'.")
-        print(f"   Mohon tempatkan file 'youtube_token.json' di dalam folder '{creds_dir}'.")
+        print(f"❌ ERROR: no sign-in file at '{args.token_file}'.")
+        print(f"   Put 'youtube_token.json' in the '{creds_dir}' folder (python youtube_uploader/generate_youtube_token.py makes it).")
         sys.exit(1)
 
     # Load safety config
     safety_config = load_safety_config(args.safety_config)
 
     if args.no_approval:
-        print("\n⚠️  WARNING: Manual approval dinonaktifkan (--no-approval).")
-        print("   Semua video akan langsung diupload tanpa konfirmasi.")
-        print("   Ini TIDAK DIREKOMENDASIKAN untuk channel yang pernah kena ban.\n")
+        print("\n⚠️  WARNING: manual approval is off (--no-approval).")
+        print("   Every video will be uploaded without asking.")
+        print("   This is not recommended for a channel that was ever banned.\n")
 
     upload_manifest_to_youtube(
         token_file=args.token_file,
@@ -93,7 +97,7 @@ def main():
         skip_approval=args.no_approval,
     )
 
-    print("\n✅ Proses upload YouTube selesai.")
+    print("\n✅ YouTube upload finished.")
 
 
 if __name__ == "__main__":

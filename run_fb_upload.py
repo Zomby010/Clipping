@@ -22,7 +22,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
 
     # Determine timezone default from env
-    default_tz = os.environ.get("APP_TIMEZONE", "Asia/Makassar").strip()
+    default_tz = os.environ.get("APP_TIMEZONE", "Africa/Nairobi").strip()
 
     p.add_argument("--manifest-file", default="outputs/render_manifest.json",
                    help="Input manifest file from clipping pipeline")
@@ -57,13 +57,13 @@ def main():
 
     # Check required env vars
     if not os.environ.get("META_PAGE_ACCESS_TOKEN"):
-        print("❌ ERROR: META_PAGE_ACCESS_TOKEN belum di-set.")
-        print("   Tambahkan ke file .env atau set sebagai environment variable.")
+        print("❌ ERROR: META_PAGE_ACCESS_TOKEN is not set.")
+        print("   Add it to the .env file or set it as an environment variable.")
         sys.exit(1)
 
     if not os.environ.get("META_PAGE_ID"):
-        print("❌ ERROR: META_PAGE_ID belum di-set.")
-        print("   Tambahkan ke file .env atau set sebagai environment variable.")
+        print("❌ ERROR: META_PAGE_ID is not set.")
+        print("   Add it to the .env file or set it as an environment variable.")
         sys.exit(1)
 
     upload_manifest_to_facebook(
@@ -75,7 +75,7 @@ def main():
         test_mode=args.test_mode,
     )
 
-    print("\n✅ Proses upload Facebook selesai.")
+    print("\n✅ Facebook upload finished.")
 
 
 if __name__ == "__main__":

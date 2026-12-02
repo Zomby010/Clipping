@@ -94,7 +94,7 @@ def validate_page_token(config: dict) -> dict:
 # SCHEDULE LOGIC
 # ==============================================================================
 
-def get_latest_future_schedule(config: dict, tz_name: str = "Asia/Makassar") -> datetime | None:
+def get_latest_future_schedule(config: dict, tz_name: str = "Africa/Nairobi") -> datetime | None:
     """
     GET /{PAGE_ID}/scheduled_posts — find the latest scheduled_publish_time
     that is still in the future. Follows pagination automatically.
@@ -559,7 +559,7 @@ def upload_manifest_to_facebook(
     manifest_file: str = "outputs/render_manifest.json",
     result_file: str = "outputs/fb_upload_results.json",
     updated_manifest_file: str = "outputs/render_manifest_fb_uploaded.json",
-    tz_name: str = "Asia/Makassar",
+    tz_name: str = "Africa/Nairobi",
     interval_hours: int = 5,
     test_mode: bool = False,
 ) -> list:

@@ -209,11 +209,13 @@ class HomeApp:
                                                                               sticky="e", pady=(4, 0))
 
         tiles = ttk.Frame(page, style="Page.TFrame")
-        tiles.pack(fill="x", pady=(18, 14))
+        tiles.pack(fill="x", pady=(14, 10))
         self.tile_buttons = {}
         for i, (key, title, text, button, script) in enumerate(TILES):
             tiles.columnconfigure(i, weight=1, uniform="tile")
             self._tile(tiles, i, key, title, text, button, script)
+
+        self._plan_card(page)
 
         lower = ttk.Frame(page, style="Page.TFrame")
         lower.pack(fill="both", expand=True)
@@ -253,6 +255,26 @@ class HomeApp:
         for w in (card, inner, *inner.winfo_children()):
             if not isinstance(w, ttk.Button):
                 w.bind("<Button-1>", lambda e: self.launch(script))
+
+    def _plan_card(self, parent):
+        """Upgrade phase 9: a slim card that opens Today's plan."""
+        card = tk.Frame(parent, background=COLORS["card"], highlightthickness=1, highlightbackground=COLORS["border"])
+        card.pack(fill="x", pady=(0, 14))
+        tk.Frame(card, width=5, background=COLORS["accent"]).pack(side="left", fill="y")
+        inner = ttk.Frame(card, style="Card.TFrame", padding=(14, 10))
+        inner.pack(fill="x", expand=True)
+        words = ttk.Frame(inner, style="Card.TFrame")
+        words.pack(side="left")
+        ttk.Label(words, text="Today's plan", style="CardTitle.TLabel").pack(anchor="w")
+        ttk.Label(words, text="The day's posts for each channel, checked and scheduled in one place.",
+                  style="Help.TLabel").pack(anchor="w")
+        self.plan_button = ttk.Button(inner, text="Open the plan", style="Start.TButton", command=self.open_plan)
+        self.plan_button.pack(side="right")
+
+    def open_plan(self):
+        from clipping.plan import gui as PG
+        self.plan_window = PG.PlanWindow(self.root, self.base_font)
+        return self.plan_window
 
     def open_jobs(self):
         from clipping.gui import jobs_window as JW
