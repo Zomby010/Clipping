@@ -60,6 +60,10 @@ VOICES = (
     ("sw-KE-RafikiNeural", "Rafiki · Swahili (man)", "sw"),
     ("sw-KE-ZuriNeural", "Zuri · Swahili (woman)", "sw"),
 )
+# Upgrade phase 8: Tanzanian Swahili and Zulu voices (Sheng uses the Swahili voices, Pidgin the Nigerian ones).
+from clipping.languages import EXTRA_VOICES as _LANG_VOICES  # noqa: E402
+
+VOICES = VOICES + tuple(v for v in _LANG_VOICES if v[0] not in {x[0] for x in VOICES})
 
 # One default voice per channel (Kids: Swahili, gentle).
 CHANNEL_VOICE = {
@@ -73,7 +77,8 @@ SPEED_LIMITS = (-50, 100)   # percent
 PITCH_LIMITS = (-50, 50)    # Hz
 VOLUME_LIMITS = (0.0, 2.0)   # voice-over loudness, 1.0 = as made
 SAMPLE_TEXT = {"en": "Here is how I sound. Pick me if you like it.",
-               "sw": "Hivi ndivyo ninavyosikika. Nichague kama unapenda."}
+               "sw": "Hivi ndivyo ninavyosikika. Nichague kama unapenda.",
+               "zu": "Nginjena uma ngikhuluma. Ngikhethe uma ungithanda."}
 
 
 class VoiceError(RuntimeError):
@@ -85,8 +90,9 @@ def label(voice_id: str) -> str:
 
 
 def language_of(voice_id: str) -> str:
-    """"en" or "sw" (the language the script should be written in for this voice)."""
-    return next((lang for vid, _, lang in VOICES if vid == voice_id), "sw" if voice_id.startswith("sw-") else "en")
+    """"en", "sw" or "zu": the language this voice speaks."""
+    from clipping.languages import voice_code_of
+    return next((lang for vid, _, lang in VOICES if vid == voice_id), voice_code_of(voice_id))
 
 
 # ---------------------------------------------------------------- settings

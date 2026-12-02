@@ -295,6 +295,12 @@ def moments_context(project, scene_log: list[dict], transcript_for) -> str:
     return "\n".join(rows)
 
 
+def _language_words(language: str) -> str:
+    """What Claude is told about the language: a name ("Sheng") or the old codes ("en", "sw")."""
+    from clipping import languages as L
+    return L.instruction(language)
+
+
 def script_prompt(project, moments: str, series: str, language: str, lines_to_fix: str = "") -> str:
     mode_name, mode_help = MODE_HELP.get(project.mode, MODE_HELP["explain"])
     chars = (project.voices or {}).get("characters", [])
@@ -313,7 +319,7 @@ MODE: {mode_name}. {mode_help}
 {rules}
 TONE: {CHANNEL_TONE.get(project.channel, CHANNEL_TONE['Other'])}
 ANGLE: {project.angle.strip() or '(none given: pick a clear, fun one)'}
-LANGUAGE: write the lines in {'Swahili' if language == 'sw' else 'plain, easy English that a Kenyan or Nigerian audience enjoys'}.
+LANGUAGE: write the lines in {_language_words(language)}.
 {('CHARACTERS (use only these names in "character"; leave "" for the narrator):' + chr(10) + char_text) if char_text else
  '"character" is always "" (one narrator).'}
 {('STORY SO FAR / RUNNING JOKES (keep these consistent):' + chr(10) + series.strip()) if series.strip() else ''}
@@ -376,7 +382,7 @@ def rewrite_line(cfg, project, line: dict, available: float, note: str = "", lan
 
 Channel: {project.channel}. Mode: {MODE_HELP.get(project.mode, MODE_HELP['explain'])[0]}. Tone: {CHANNEL_TONE.get(project.channel, CHANNEL_TONE['Other'])}
 Angle: {project.angle.strip() or '(none)'}
-Language: {'Swahili' if language == 'sw' else 'plain, easy English'}
+Language: {_language_words(language)}
 {('Story so far / running jokes:' + chr(10) + series.strip()) if series.strip() else ''}
 
 The whole script now (for context):

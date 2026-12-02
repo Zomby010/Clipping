@@ -127,6 +127,14 @@ def assign_angles(angles: list[str], n_clips: int) -> list[list[str]]:
     return buckets
 
 
+def _language_rule(language: str) -> str:
+    """Upgrade phase 8: Swahili, Sheng, Pidgin or Zulu narration; English as before."""
+    from clipping import languages as L
+    if not L.known(language) or L.get(language).code == "en":
+        return "Write in natural spoken English for an African and worldwide audience."
+    return f"Write every word of the narration in {L.instruction(language)}."
+
+
 def build_prompt(
     mode: str,
     full_transcript: str,
@@ -141,6 +149,7 @@ def build_prompt(
     picture_for_rank: dict | None = None,
     angles: list[str] | None = None,
     by_rank: bool = False,
+    language: str = "en",
 ) -> str:
     picture_for_rank = picture_for_rank or {}
     ordered = order_clips(clips, by_rank)
@@ -209,7 +218,7 @@ STORY DIRECTION FROM THE CHANNEL OWNER:
 {mode_rules}
 
 NARRATION RULES (for every part):
-- The narrator is {narrator}. Write in natural spoken English for an African and worldwide audience.
+- The narrator is {narrator}. {_language_rule(language)}
 - It is a story, not a description: give the people on screen roles, motives and stakes. Add what the footage alone does not say. Do not just repeat the transcript.
 - Match what the viewer sees: the narration starts about {offset:.1f}s into the clip and the clip keeps playing underneath. Follow the order of events in the clip.
 - Respect each clip's word limit. Shorter is fine; longer gets cut off.
@@ -305,7 +314,8 @@ def write_stories(cfg, clips: list[dict], full_transcript: str, data_segmen: lis
     common = dict(brief=getattr(cfg, "story_brief", "") or "", style=getattr(cfg, "voiceover_style", "analysis"),
                   length=length, offset=offset, use_segments=use_segments,
                   angles=parse_angles(getattr(cfg, "story_angles", "")),
-                  by_rank=bool(getattr(cfg, "storyline_cuts", False)))
+                  by_rank=bool(getattr(cfg, "storyline_cuts", False)),
+                  language=getattr(cfg, "voiceover_lang", "en") or "en")
 
     result, writer = None, None
     if getattr(cfg, "ai_provider", "gemini") == "claude":

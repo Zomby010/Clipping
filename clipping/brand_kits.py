@@ -60,6 +60,11 @@ def _hex(value, fallback: str) -> str:
     return v if re.fullmatch(r"[0-9A-F]{6}", v) else fallback
 
 
+def _langs():
+    from clipping import languages
+    return languages
+
+
 # ================================================================ starting looks
 def starting_kit(channel: str) -> dict:
     """The look a channel has without a saved kit (what the apps did before kits)."""
@@ -80,6 +85,9 @@ def starting_kit(channel: str) -> dict:
         "logo": "", "logo_corner": "top-right", "logo_size": 0.16, "logo_opacity": 0.9,
         "intro": "", "outro": "",
         "voice": CHANNEL_VOICE.get(ch, CHANNEL_VOICE["Other"]), "voice_effect": "",
+        # upgrade phase 8: the voice-over's language, and the captions' ("" = as spoken)
+        "voice_language": _langs().for_voice(CHANNEL_VOICE.get(ch, CHANNEL_VOICE["Other"])).name,
+        "captions_language": "",
         "layout": _LAYOUT[ch], "split_share": 0.62, "face_on_top": False, "pip_corner": "bottom-right",
         "pip_size": 0.34,
         "studio_style": _STUDIO_STYLE[ch],
@@ -112,6 +120,10 @@ def clean(kit: dict, channel: str) -> dict:
     if isinstance(kit.get("voice"), str) and kit["voice"].strip():
         out["voice"] = kit["voice"].strip()
     out["voice_effect"] = str(kit.get("voice_effect") or "")
+    L = _langs()
+    lang = L.get(kit["voice_language"]) if L.known(kit.get("voice_language")) else L.for_voice(out["voice"])
+    out["voice_language"] = (lang if L.fits(lang, out["voice"]) else L.for_voice(out["voice"])).name
+    out["captions_language"] = L.get(kit["captions_language"]).name if L.known(kit.get("captions_language")) else ""
     out["layout"] = kit.get("layout") if kit.get("layout") in LAYOUTS else base["layout"]
     out["split_share"] = _num(kit.get("split_share"), base["split_share"], 0.3, 0.8)
     out["face_on_top"] = bool(kit.get("face_on_top"))
@@ -216,6 +228,10 @@ def from_project(project, base: dict | None = None) -> dict:
     if voices.get("default"):
         kit["voice"] = voices["default"]
     kit["voice_effect"] = voices.get("effect", "") or ""
+    kit["voice_language"] = _langs().script_language(project).name
+    from clipping.editor import translate as TR
+    if TR.language(project):
+        kit["captions_language"] = TR.language(project)
     own = [s for s in project.segments if not (s.reaction or brand_part(project, s))]
     if own:
         fr = own[0].framing
@@ -271,6 +287,7 @@ def apply_to_project(project, kit: dict | None = None, boxes_for=None) -> list[s
     # voice
     voices = dict(project.voices or {})
     voices["default"] = kit["voice"]
+    voices["language"] = kit["voice_language"]
     if kit["voice_effect"] or voices.get("effect"):
         voices["effect"] = kit["voice_effect"]
     project.voices = voices
@@ -368,7 +385,8 @@ def pin_stings(project) -> bool:
 # ================================================================ the Studio
 def studio_values(kit: dict) -> dict:
     """The Studio settings a kit fills: voice, caption style and the logo watermark."""
-    out = {"voiceover_voice": kit["voice"], "font_style": kit["studio_style"]}
+    out = {"voiceover_voice": kit["voice"], "font_style": kit["studio_style"],
+           "voiceover_lang": _langs().get(kit["voice_language"]).code}
     if kit.get("logo") and os.path.exists(kit["logo"]):
         corner = {"top-left": "top-left", "top-middle": "top-center", "top-right": "top-right"}[kit["logo_corner"]]
         out.update(watermark=True, image=kit["logo"], position=corner,
@@ -379,9 +397,13 @@ def studio_values(kit: dict) -> dict:
 
 def describe(kit: dict) -> str:
     """One line on what a kit holds, for the apps' status lines."""
-    parts = [f"{kit['caption_font']} captions", f"voice {kit['voice']}",
-             {"auto": "follow the people", "crop": "crop", "fit_blur": "whole picture",
-              "split": "split screen", "pip": "picture in picture"}[kit["layout"]]]
+    parts = [f"{kit['caption_font']} captions", f"voice {kit['voice']}"]
+    if kit.get("voice_language", "English") != "English":
+        parts.append(f"speaks {kit['voice_language']}")
+    if kit.get("captions_language"):
+        parts.append(f"captions in {kit['captions_language']}")
+    parts.append({"auto": "follow the people", "crop": "crop", "fit_blur": "whole picture",
+                  "split": "split screen", "pip": "picture in picture"}[kit["layout"]])
     if kit.get("logo"):
         parts.append("logo")
     if kit.get("intro"):

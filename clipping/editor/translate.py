@@ -17,8 +17,8 @@ from __future__ import annotations
 
 from clipping.editor import captions as C
 
-LANGUAGES = ("Swahili", "English", "French", "Spanish", "Portuguese", "Arabic", "Hindi", "Hausa", "Yoruba",
-             "Amharic", "Somali", "Zulu", "German", "Chinese")
+LANGUAGES = ("Swahili", "Sheng", "Pidgin", "Zulu", "English", "French", "Spanish", "Portuguese", "Arabic", "Hindi", "Hausa", "Yoruba",
+             "Amharic", "Somali", "German", "Chinese")
 SHOW = (("original", "Original only"), ("translation", "Translation only"), ("both", "Both (translation under)"))
 BATCH = 60
 
@@ -70,7 +70,9 @@ def translate_captions(project, lang: str, asker=None, on_progress=None, cancel=
             raise Cancelled("Stopped.")
         part = caps[start:start + BATCH]
         lines = "\n".join(f'{c["id"]}\t{c["text"]}' for c in part)
-        prompt = (f"Translate these short video captions into {lang}. Keep each one short enough to read "
+        from clipping import languages as L
+        how = f" Write it in {L.instruction(lang)}." if L.known(lang) and L.get(lang).code != "en" else ""
+        prompt = (f"Translate these short video captions into {lang}.{how} Keep each one short enough to read "
                   "in the same time, keep names, game words and emoji, use everyday spoken language, and "
                   "keep the meaning and the joke. Answer as a JSON list of {\"id\", \"text\"}, one item per "
                   "line, same ids.\n\n" + lines)

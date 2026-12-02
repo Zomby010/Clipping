@@ -176,6 +176,9 @@ def get_commentary_prompt(transcript_snippet: str, style: str, language: str, le
             "Write the script in casual but professional Indonesian "
             "(like a YouTube/TikTok narrator)."
         )
+    elif language in ("sw", "sheng", "pcm", "zu"):      # upgrade phase 8
+        from clipping import languages as L
+        lang_instruction = f"Write the script in {L.instruction(language)}, like a YouTube/TikTok narrator."
 
     style_instructions = {
         "analysis": "Provide a sharp analysis or insightful opinion on why this moment is important or interesting.",
