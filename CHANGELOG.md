@@ -11,6 +11,13 @@ All notable changes to the **OpenSource Clipping** project will be documented in
 ## [Unreleased]
 
 ### Added
+- Upgrade phase 6, **overnight mode and watch folder** (`clipping/jobs/`, `clipping/gui/jobs_window.py`):
+  - A **job list** in `clipping.db` (make clips, export, download): waiting now or tonight, running, done, failed, stopped; reorder, stop, try again, remove, one log per job.
+  - **Job worker** (`python -m clipping.jobs.worker`): one at a time (lock file), low priority (nice 10, idle disk), started in the background by the apps and wrapped in `systemd-inhibit` so the laptop doesn't sleep; jobs left running by a crash are marked failed.
+  - **Work tonight**: night start and end (default 23:00 to 07:00), armed for one night; the worker waits for it and stops starting new jobs when it ends.
+  - **Watch folder**: every video dropped in it becomes a Make clips job once it has stopped growing, each file once.
+  - **Morning report** in `reports/`, shown on Home and in the Jobs window.
+  - Buttons: **Jobs…** on Home, in the Studio and the Clip Editor; **Do it tonight** in the Studio; **Export tonight** in the Clip Editor. Nothing changes for jobs started the usual way.
 - Upgrade phase 5b, **brand kit per channel** (`clipping/brand_kits.py`, `clipping/editor/gui/brand_kit_panel.py`):
   - One kit per channel in `brand_kits.json` (move it with `$CLIPPING_BRAND_KITS`): caption font, colours and position; title bar, accent and border colours and font; logo; intro and outro stings; voice and voice effect; the layout new moments start with; the Studio's caption style. Logo and stings are copied into `brand/<channel>/`.
   - Clip Editor: **Brand kit…** window (take from this edit, save, save and use, starting look). A saved kit is used on every new edit of its channel; the intro stays first and the outro last.
