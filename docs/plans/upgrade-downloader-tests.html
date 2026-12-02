@@ -1,4 +1,4 @@
-<title>Downloader Phase 1 Tests</title>
+<title>Downloader Phase 1 and 2 Tests</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">
 <style>
@@ -27,7 +27,7 @@ input{flex:1 1 200px;min-width:0;font:inherit;font-size:13px;padding:6px 9px;bor
 button:disabled,input:disabled{opacity:.5;cursor:default}
 </style>
 <main>
-<h1>Upgrade phase 1: Downloader tests</h1>
+<h1>Upgrade phases 1 and 2: Downloader tests</h1>
 <p>The Downloader keeps the videos you download, shows a preview card first, and hands videos to Make clips and the Clip Editor. Mark each Pass or Fail and note what you saw.</p>
 <p>Get it first: <code>cd ~/Desktop/Clipping && git pull && bash scripts/install_desktop_app.sh</code>, then open <b>Clipping Downloader</b> (or <code>python clipping_downloader.py</code>).</p>
 <div id="bar"><span id="tally"></span><span id="save" role="status">Loading your saved marks…</span></div>
@@ -74,7 +74,7 @@ const GROUPS=[
 [
 "2.1",
 "Keep 720p, tick Subtitles (if offered), press Download and time it",
-"A progress bar shows MB done, speed and time left; when done the status line says Saved and the video is in the Downloaded list. Write the time in the note"
+"The Queue tab and the line under the link box show %, speed and time left; when done the status line says Saved and the video is in the Downloaded tab. Write the time in the note"
 ],
 [
 "2.2",
@@ -167,6 +167,94 @@ const GROUPS=[
 "4.4",
 "Turn on 'Delete the downloaded video afterwards' in Clipping Studio and run a downloaded video",
 "Clips are made and your copy in Clipping Downloads is still there"
+]
+]
+],
+[
+"6. Lists, channels and Sources (phase 2)",
+"Use a GTA or football creator's channel link, e.g. https://www.youtube.com/@name/videos.",
+[
+[
+"6.1",
+"Paste the channel link and press Look up",
+"The Download tab shows the channel's name, filter boxes and an empty list"
+],
+[
+"6.2",
+"Type 7 in Last … days and 1M in Over … views, press Find",
+"After a short wait only videos from the last 7 days with over 1M views are listed, all ticked. Note how long Find took"
+],
+[
+"6.3",
+"Untick one by clicking its [x], press Download ticked",
+"The others go to the Queue tab and download one by one"
+],
+[
+"6.4",
+"Press Save as Source…, name it, then open the Sources tab",
+"It is listed with its filter"
+],
+[
+"6.5",
+"Select it and press Check for new videos",
+"It finds only videos you have not downloaded yet, and Last checked shows the time"
+]
+]
+],
+[
+"7. Queue (phase 2)",
+"",
+[
+[
+"7.1",
+"Many links…: paste 3 links (one per line), Add to queue",
+"All 3 appear in the Queue tab; the tab says Queue (3)"
+],
+[
+"7.2",
+"Settings: Downloads at a time 2",
+"Two download at once"
+],
+[
+"7.3",
+"Close the Downloader while one downloads, say Yes, and open it again",
+"The queue is still there and the video carries on"
+],
+[
+"7.4",
+"Turn Wi-Fi off mid-download, then on again",
+"The video waits ('No internet: trying again in a minute') and carries on by itself"
+],
+[
+"7.5",
+"Tick Only on Wi-Fi, then connect through your phone's hotspot",
+"The queue holds and says it is waiting for Wi-Fi (if Ubuntu marks the hotspot as metered)"
+],
+[
+"7.6",
+"Up and Down on a waiting video, then Remove, then Clear finished",
+"The order changes, the video goes, finished ones go"
+]
+]
+],
+[
+"8. Sign-in and yt-dlp (phase 2)",
+"",
+[
+[
+"8.1",
+"Settings: pick firefox, press Check where I'm logged in",
+"It lists the sites you are logged in to in Firefox"
+],
+[
+"8.2",
+"Settings: Check now under yt-dlp",
+"It says yt-dlp is the newest, or that it updated"
+],
+[
+"8.3",
+"If it updated: Go back",
+"It says it went back to the earlier version"
 ]
 ]
 ],

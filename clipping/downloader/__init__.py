@@ -12,5 +12,10 @@ so the same video is never downloaded twice.
   paths.py     where a file is saved
   history.py   what was downloaded before (SQLite)
   download.py  the download itself
+  download_queue.py  many downloads: pause, carry on, retry, Wi-Fi only
+  lists.py     playlists and channels with filters, saved Sources
+  signin.py    cookies from your browser, and a check of where you are logged in
+  network.py   Wi-Fi or mobile data
+  updater.py   keeping yt-dlp up to date (and going back)
   settings.py  your Downloader choices (folder, quality, data price)
 """

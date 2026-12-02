@@ -352,11 +352,13 @@ def window(tmp_path, ydl):
     app = G.DownloaderApp(
         root, probe_fn=lambda url, browser="": PR.probe(url, browser, ydl_class=ydl),
         download_fn=lambda req, progress=None, cancel=None: DL.download(req, progress, cancel, ydl_class=ydl),
-        launch_fn=lambda *a: launched.append(a), open_fn=opened.append, settings_file=settings_file)
+        launch_fn=lambda *a: launched.append(a), open_fn=opened.append, settings_file=settings_file,
+        network_fn=lambda wifi_only: (True, ""), auto_update=False)
     app.launched, app.opened = launched, opened
     root.geometry("1040x760")
     root.update()
     yield app
+    app.dq.shutdown()
     root.destroy()
 
 
@@ -388,7 +390,7 @@ def test_window_look_up_download_and_hand_off(window):
     assert not app.dupe_row.winfo_ismapped()
 
     app.start_download()
-    _pump(app, lambda: not app.busy)
+    _pump(app, lambda: app.selected() is not None)
     entry = app.selected()
     assert entry is not None and entry.exists and entry.title.startswith("Trapped")
     assert "Saved:" in app.status_var.get()
@@ -410,8 +412,7 @@ def test_window_lists_say_next_update_and_failures_are_shown(window, ydl):
     app.link_var.set("https://www.youtube.com/playlist?list=PL1")
     app.look_up()
     _pump(app, lambda: app.card is not None)
-    assert "a list of 3 videos" in app.meta_var.get()
-    assert str(app.download_btn.cget("state")) == "disabled"
+    assert app.list_frame.winfo_manager() == "pack" and "My list" in app.list_title.get()
 
     def broken(url, browser=""):
         raise PR.ProbeError("Could not reach the site. Check the internet connection and try again.")

@@ -41,7 +41,8 @@ def base_options(cookies_browser: str = "", speed_limit: str = "") -> dict:
         "continuedl": True,
     }
     if cookies_browser:
-        opts["cookiesfrombrowser"] = (cookies_browser, None, None, None)
+        from clipping.downloader.signin import cookie_option
+        opts["cookiesfrombrowser"] = cookie_option(cookies_browser)
     rate = parse_speed(speed_limit)
     if rate:
         opts["ratelimit"] = rate

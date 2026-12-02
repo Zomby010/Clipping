@@ -2,9 +2,11 @@
 clipping.gui.downloader_app — the Downloader window.
 
 Paste a link, see a preview card (cover, title, length, size for each quality),
-pick quality, subtitles and "no watermark", and download into your own folder.
-Finished videos are listed with buttons to Make clips, Open in Clip Editor or
-Show in folder. The same video is never downloaded twice without asking.
+pick quality, subtitles and "no watermark", and add it to the queue (pause, carry
+on, retry, speed limit, only on Wi-Fi). Playlists and channels are listed with
+filters, and can be saved as Sources to check for new videos. Finished videos
+are listed with buttons to Make clips, Open in Clip Editor or Show in folder. The
+same video is never downloaded twice without asking.
 
 Run with:  python clipping_downloader.py
 """
@@ -20,18 +22,21 @@ import threading
 import urllib.request
 
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import messagebox, ttk
 
 from clipping.downloader import download as DL
 from clipping.downloader import formats as F
 from clipping.downloader import history as H
 from clipping.downloader import probe as PR
+from clipping.downloader import download_queue as Q
+from clipping.downloader import lists as L
 from clipping.downloader import settings as DS
+from clipping.downloader import signin, updater
 from clipping.downloader import sites as SITES
+from clipping.gui.downloader_panels import ListPanelMixin, QueuePanelMixin, SettingsMixin, SourcesTabMixin
 
 APP_NAME = "Clipping Downloader"
 REPO_DIR = DS.REPO_DIR
-BROWSERS = ["", "firefox", "chrome", "chromium", "brave", "edge", "opera", "vivaldi"]
 
 COLORS = {
     "bg": "#f6f7f9",
@@ -113,35 +118,61 @@ def launch(script: str, *args: str) -> None:
                      start_new_session=(os.name == "posix"))
 
 
-class DownloaderApp:
+class DownloaderApp(QueuePanelMixin, ListPanelMixin, SourcesTabMixin, SettingsMixin):
+    APP_NAME = APP_NAME
+    COLORS = COLORS
+    fmt_duration = staticmethod(fmt_duration)
+    fmt_views = staticmethod(fmt_views)
+
     def __init__(self, root: tk.Tk, probe_fn=None, download_fn=None, launch_fn=None, open_fn=None,
-                 settings_file: str | None = None):
+                 settings_file: str | None = None, network_fn=None, signin_fn=None, auto_update=None):
         self.root = root
         self.probe_fn = probe_fn or PR.probe
-        self.download_fn = download_fn or DL.download
+        self.list_fn = self.probe_fn
         self.launch_fn = launch_fn or launch
         self.open_fn = open_fn or open_path
+        self.signin_fn = signin_fn or signin.check
         self.settings_file = settings_file
         self.data = DS.load(settings_file)
         self.events: queue.Queue = queue.Queue()
         self.card: PR.Probe | None = None
-        self.cancel: threading.Event | None = None
-        self.busy = False
-        self._thumb_img = None
+        self._thumb_img = self._thumb_pil = None
         self._probe_token = 0
+        self._seen_done: set[int] = set()
+        self._pending_filter = None
+        self._pending_source = None
+        self.dq = Q.DownloadQueue(self.data, download_fn=download_fn or DL.download,
+                                  on_change=lambda job=None: self._post("queue_changed", job), network_fn=network_fn)
+        self._seen_done = {j.id for j in self.dq.jobs if j.status == Q.DONE}
 
         root.title(APP_NAME)
-        root.geometry("1040x760")
-        root.minsize(860, 600)
+        root.geometry("1040x720")
+        root.minsize(900, 600)
         root.configure(background=COLORS["bg"])
         self._style()
         self._build()
         try:
             H.import_tracker()
-        except Exception:
+        except Exception:  # noqa: BLE001
             pass
         self.refresh_history()
+        self.refresh_queue()
+        self.dq.start()
+        root.protocol("WM_DELETE_WINDOW", self.on_close)
         root.after(100, self._drain)
+        do_update = self.data.get("auto_update", True) if auto_update is None else auto_update
+        if do_update and updater.due_today():
+            threading.Thread(target=lambda: self._post("updated", updater.update(), None), daemon=True).start()
+
+    def on_close(self):
+        running = self.dq.running()
+        if running and not messagebox.askyesno(
+                APP_NAME, f"{len(running)} download(s) still running. Close anyway?\n\n"
+                          "They carry on from where they stopped next time you open the Downloader.",
+                parent=self.root):
+            return
+        self.dq.shutdown()
+        self.root.destroy()
 
     # ------------------------------------------------------------------ look
     def _style(self):
@@ -155,6 +186,7 @@ class DownloaderApp:
         self.root.option_add("*TCombobox*Listbox.font", base)
         st.configure(".", background=COLORS["bg"], foreground=COLORS["text"], font=base)
         st.configure("Page.TFrame", background=COLORS["bg"])
+        st.configure("Page.TCheckbutton", background=COLORS["bg"])
         st.configure("Card.TFrame", background=COLORS["card"])
         st.configure("Card.TLabel", background=COLORS["card"])
         st.configure("Card.TCheckbutton", background=COLORS["card"])
@@ -170,6 +202,9 @@ class DownloaderApp:
         st.map("Start.TButton", background=[("disabled", "#f3b48f"), ("active", COLORS["accent_dark"])])
         st.configure("TButton", padding=(12, 6))
         st.configure("Big.TEntry", padding=8)
+        st.configure("TNotebook", background=COLORS["bg"], borderwidth=0)
+        st.configure("TNotebook.Tab", padding=(12, 6), font=(base[0], base[1] + 1))
+        st.map("TNotebook.Tab", background=[("selected", COLORS["card"])])
         st.configure("Horizontal.TProgressbar", troughcolor="#e8eaee", background=COLORS["accent"])
         st.configure("Treeview", rowheight=26)
 
@@ -183,9 +218,11 @@ class DownloaderApp:
         head.pack(fill="x")
         ttk.Label(head, text="Downloader", style="Title.TLabel").pack(side="left")
         ttk.Button(head, text="Settings…", command=self.open_settings).pack(side="right")
-        ttk.Label(page, text="Paste a link from YouTube, TikTok, Instagram, Facebook, X, Snapchat, Reddit, Twitch, "
-                             "Kick, Vimeo, Dailymotion and more. Videos are kept in your own folder.",
-                  style="Sub.TLabel").pack(anchor="w", pady=(2, 8))
+        self.ytdlp_var = tk.StringVar(value=f"yt-dlp {updater.installed_version()}")
+        ttk.Label(head, textvariable=self.ytdlp_var, style="Sub.TLabel").pack(side="right", padx=(0, 10))
+        ttk.Label(page, text="Paste a video, playlist or channel link from YouTube, TikTok, Instagram, Facebook, X, "
+                             "Snapchat, Reddit, Twitch, Kick, Vimeo, Dailymotion and more. Videos are kept in your "
+                             "own folder.", style="Sub.TLabel", wraplength=1000, justify="left").pack(anchor="w", pady=(2, 8))
 
         row = ttk.Frame(page, style="Page.TFrame")
         row.pack(fill="x")
@@ -197,13 +234,36 @@ class DownloaderApp:
         self.look_btn = ttk.Button(row, text="Look up", command=self.look_up)
         self.look_btn.pack(side="left", padx=(8, 0))
         ttk.Button(row, text="Paste", command=self.paste_and_look_up).pack(side="left", padx=(6, 0))
+        ttk.Button(row, text="Many links…", command=self.many_links).pack(side="left", padx=(6, 0))
 
         self.status_var = tk.StringVar(value="")
         self.status_lbl = ttk.Label(page, textvariable=self.status_var, style="Status.TLabel")
-        self.status_lbl.pack(anchor="w", pady=(6, 6))
+        self.status_lbl.pack(anchor="w", pady=(6, 0))
+        self.qsummary = tk.StringVar()
+        ttk.Label(page, textvariable=self.qsummary, style="Sub.TLabel").pack(anchor="w", pady=(0, 6))
 
-        # --- preview card
-        self.card_frame = ttk.Frame(page, style="Card.TFrame", padding=12)
+        self.tabs = ttk.Notebook(page)
+        self.tabs.pack(fill="both", expand=True)
+        self.tab_dl = ttk.Frame(self.tabs, style="Page.TFrame", padding=(0, 8))
+        self.tab_queue = ttk.Frame(self.tabs, style="Page.TFrame", padding=(0, 0))
+        self.tab_hist = ttk.Frame(self.tabs, style="Page.TFrame", padding=(0, 8))
+        self.tab_src = ttk.Frame(self.tabs, style="Page.TFrame", padding=(0, 8))
+        self.tabs.add(self.tab_dl, text="  Download  ")
+        self.tabs.add(self.tab_queue, text="  Queue  ")
+        self.tabs.add(self.tab_hist, text="  Downloaded  ")
+        self.tabs.add(self.tab_src, text="  Sources  ")
+
+        self._build_card(self.tab_dl)
+        self._build_list_panel(self.tab_dl)
+        self.empty_hint = ttk.Label(self.tab_dl, text="Paste a link above and press Look up. A video shows a preview "
+                                    "card; a playlist or channel shows its videos with filters.", style="Sub.TLabel")
+        self.empty_hint.pack(anchor="w", pady=(8, 0))
+        self._build_queue(self.tab_queue)
+        self._build_history(self.tab_hist)
+        self._build_sources(self.tab_src)
+
+    def _build_card(self, parent):
+        self.card_frame = ttk.Frame(parent, style="Card.TFrame", padding=12)
         self.thumb = tk.Label(self.card_frame, background="#e8eaee", width=THUMB_SIZE[0] // 8, height=THUMB_SIZE[1] // 17,
                               text="", borderwidth=0)
         self.thumb.grid(row=0, column=0, rowspan=8, sticky="nw", padx=(0, 14))
@@ -225,7 +285,6 @@ class DownloaderApp:
         self.quality_box = ttk.Combobox(opts, textvariable=self.quality_var, state="readonly", width=46)
         self.quality_box.grid(row=0, column=1, sticky="w", padx=(8, 0))
         self.quality_box.bind("<<ComboboxSelected>>", lambda e: self._quality_changed())
-
         self.subs_var = tk.BooleanVar(value=bool(self.data.get("subtitles")))
         self.subs_check = ttk.Checkbutton(opts, text="Subtitles, languages:", variable=self.subs_var,
                                           style="Card.TCheckbutton")
@@ -240,7 +299,6 @@ class DownloaderApp:
         self.wm_check = ttk.Checkbutton(opts, text="No watermark (when the site offers it)", variable=self.wm_var,
                                         style="Card.TCheckbutton")
         self.wm_check.grid(row=3, column=0, columnspan=2, sticky="w", pady=(4, 0))
-
         self.cost_var = tk.StringVar()
         ttk.Label(self.card_frame, textvariable=self.cost_var, style="Card.TLabel").grid(
             row=4, column=1, columnspan=3, sticky="w", pady=(8, 0))
@@ -253,44 +311,33 @@ class DownloaderApp:
                   justify="left").pack(side="left")
         self.dupe_open_btn = ttk.Button(self.dupe_row, text="Show it", command=self._show_existing)
         self.dupe_open_btn.pack(side="left", padx=(8, 0))
-
         btns = ttk.Frame(self.card_frame, style="Card.TFrame")
         btns.grid(row=7, column=1, columnspan=3, sticky="w", pady=(10, 0))
         self.download_btn = ttk.Button(btns, text="Download", style="Start.TButton", command=self.start_download)
         self.download_btn.pack(side="left")
-        self.cancel_btn = ttk.Button(btns, text="Stop", command=self.stop_download, state="disabled")
-        self.cancel_btn.pack(side="left", padx=(8, 0))
+        ttk.Button(btns, text="Close", command=self.close_card).pack(side="left", padx=(8, 0))
 
-        # --- progress
-        self.prog_frame = ttk.Frame(page, style="Page.TFrame")
-        self.progress = ttk.Progressbar(self.prog_frame, mode="determinate", maximum=100)
-        self.progress.pack(fill="x")
-        self.prog_var = tk.StringVar()
-        ttk.Label(self.prog_frame, textvariable=self.prog_var, style="Sub.TLabel").pack(anchor="w")
-
-        # --- history
-        self.hist_frame = ttk.Frame(page, style="Page.TFrame")
-        self.hist_frame.pack(fill="both", expand=True, pady=(10, 0))
-        hhead = ttk.Frame(self.hist_frame, style="Page.TFrame")
+    def _build_history(self, parent):
+        hhead = ttk.Frame(parent, style="Page.TFrame")
         hhead.pack(fill="x")
-        ttk.Label(hhead, text="Downloaded", style="Head.TLabel").pack(side="left")
         self.space_var = tk.StringVar()
-        ttk.Label(hhead, textvariable=self.space_var, style="Sub.TLabel").pack(side="left", padx=(10, 0))
+        ttk.Label(hhead, textvariable=self.space_var, style="Sub.TLabel").pack(side="left")
         ttk.Button(hhead, text="Open the folder", command=self.open_root).pack(side="right")
-
+        box = ttk.Frame(parent, style="Page.TFrame")
         cols = ("day", "site", "creator", "title", "size")
-        self.tree = ttk.Treeview(self.hist_frame, columns=cols, show="headings", height=8, selectmode="browse")
+        self.tree = ttk.Treeview(box, columns=cols, show="headings", height=14, selectmode="browse")
         for c, label, w, stretch in (("day", "Date", 100, False), ("site", "Site", 90, False),
                                      ("creator", "Creator", 170, False), ("title", "Title", 420, True),
                                      ("size", "Size", 80, False)):
             self.tree.heading(c, text=label, anchor="w")
             self.tree.column(c, width=w, stretch=stretch, anchor="w")
-        bar = ttk.Scrollbar(self.hist_frame, orient="vertical", command=self.tree.yview)
+        bar = ttk.Scrollbar(box, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=bar.set)
-        actions = ttk.Frame(self.hist_frame, style="Page.TFrame")
+        actions = ttk.Frame(parent, style="Page.TFrame")
         actions.pack(side="bottom", fill="x", pady=(8, 0))
+        box.pack(fill="both", expand=True, pady=(6, 0))
         bar.pack(side="right", fill="y")
-        self.tree.pack(fill="both", expand=True, pady=(6, 0))
+        self.tree.pack(fill="both", expand=True)
         self.tree.bind("<Double-1>", lambda e: self.play_selected())
         self.tree.bind("<<TreeviewSelect>>", lambda e: self._selection_changed())
         self.act_btns = [
@@ -314,10 +361,16 @@ class DownloaderApp:
         try:
             while True:
                 kind, payload = self.events.get_nowait()
-                getattr(self, "_on_" + kind)(*payload)
+                try:
+                    getattr(self, "_on_" + kind)(*payload)
+                except tk.TclError:
+                    pass
         except queue.Empty:
             pass
-        self.root.after(100, self._drain)
+        try:
+            self.root.after(100, self._drain)
+        except tk.TclError:
+            pass
 
     def set_status(self, text: str, color: str | None = None):
         self.status_var.set(text)
@@ -329,8 +382,60 @@ class DownloaderApp:
             text = self.root.clipboard_get()
         except tk.TclError:
             return
-        self.link_var.set(text.strip().splitlines()[0] if text.strip() else "")
+        lines = [ln.strip() for ln in text.strip().splitlines() if ln.strip()]
+        if len(lines) > 1:
+            self.add_many(lines)
+            return
+        self.link_var.set(lines[0] if lines else "")
         self.look_up()
+
+    def many_links(self):
+        win = tk.Toplevel(self.root)
+        win.title("Many links")
+        win.transient(self.root)
+        win.configure(background=COLORS["bg"])
+        ttk.Label(win, text="Paste links, one per line. Each goes to the queue at the quality below.",
+                  style="Sub.TLabel").pack(anchor="w", padx=12, pady=(12, 4))
+        text = tk.Text(win, width=80, height=12, font=self.base_font, relief="flat")
+        text.pack(fill="both", expand=True, padx=12)
+        row = ttk.Frame(win, style="Page.TFrame")
+        row.pack(fill="x", padx=12, pady=10)
+        q = tk.StringVar(value=F.choice(self.data.get("quality")).label)
+        ttk.Combobox(row, textvariable=q, values=[c.label for c in F.CHOICES], state="readonly",
+                     width=26).pack(side="left")
+
+        def add():
+            key = next((c.key for c in F.CHOICES if c.label == q.get()), F.DEFAULT)
+            self.add_many(text.get("1.0", "end").splitlines(), key)
+            win.destroy()
+        ttk.Button(row, text="Cancel", command=win.destroy).pack(side="right")
+        ttk.Button(row, text="Add to queue", command=add).pack(side="right", padx=(0, 6))
+        self.many_win, self.many_text = win, text
+        return win
+
+    def job_options(self) -> dict:
+        return {"subtitles": bool(self.subs_var.get()), "sub_langs": self.langs_var.get().strip() or "en",
+                "no_watermark": bool(self.wm_var.get()), "auto_subs": bool(self.data.get("auto_subs", True))}
+
+    def add_many(self, lines, quality: str | None = None) -> int:
+        quality = quality or str(self.data.get("quality") or F.DEFAULT)
+        n = bad = 0
+        for ln in lines:
+            words = str(ln).split()
+            if words and not any(SITES.looks_like_link(w) for w in words):
+                bad += 1
+            for url in words:
+                if not SITES.looks_like_link(url):
+                    continue
+                if self.dq.has_url(url):
+                    continue
+                self.dq.add(url, quality, options=self.job_options())
+                n += 1
+        msg = f"Added {n} link{'s' if n != 1 else ''} to the queue."
+        if bad:
+            msg += f" {bad} line{'s' if bad != 1 else ''} did not look like a link."
+        self.set_status(msg)
+        return n
 
     def look_up(self):
         url = self.link_var.get().strip()
@@ -388,8 +493,27 @@ class DownloaderApp:
         self.look_btn.configure(state="normal")
         self.show_card(p, image)
 
+    def close_card(self):
+        self.card = None
+        self.card_frame.pack_forget()
+        self.list_frame.pack_forget()
+        self.empty_hint.pack(anchor="w", pady=(8, 0))
+
     def show_card(self, p: PR.Probe, image=None):
         self.card = p
+        self.set_status("")
+        if p.is_list:
+            self.card_frame.pack_forget()
+            self.empty_hint.pack_forget()
+            self.show_list(p)
+            if self._pending_filter is not None:
+                self.set_filter(self._pending_filter)
+                source_id = self._pending_source
+                self._pending_filter = self._pending_source = None
+                self.find_in_list(then=lambda found: (L.mark_checked(source_id), self.refresh_sources()))
+            return
+        self.list_frame.pack_forget()
+        self._thumb_pil = image
         if image is not None:
             try:
                 from PIL import ImageTk
@@ -400,25 +524,13 @@ class DownloaderApp:
         else:
             self._thumb_img = None
             self.thumb.configure(image="", text="No cover", width=THUMB_SIZE[0] // 8, height=THUMB_SIZE[1] // 17)
-        self.card_frame.pack(fill="x", pady=(0, 6), before=self.hist_frame)
+        self.empty_hint.pack_forget()
+        self.card_frame.pack(fill="x", pady=(0, 6))
         self.title_var.set(p.title)
-        if p.is_list:
-            n = len(p.entries)
-            self.meta_var.set(f"{p.site.label}  ·  a list of {n} video{'s' if n != 1 else ''}")
-            self.signin_var.set("Playlists and channels, with filters like 'last 7 days' or 'over 1M views', "
-                                "come in the next update. For now, open one video and paste its link.")
-            self.quality_box.configure(values=[])
-            self.quality_var.set("")
-            self.download_btn.configure(state="disabled")
-            self.cost_var.set("")
-            self.folder_var.set("")
-            self.dupe_row.grid_forget()
-            self.set_status("")
-            return
         bits = [p.site.label, p.creator, fmt_duration(p.duration), fmt_views(p.views), p.upload_day]
         self.meta_var.set("  ·  ".join(b for b in bits if b))
-        signin = SITES.SIGNIN_WORDS.get(p.site.signin, "")
-        self.signin_var.set(f"{signin}. {p.site.note}".strip() if p.site.note else signin)
+        signin_words = SITES.SIGNIN_WORDS.get(p.site.signin, "")
+        self.signin_var.set(f"{signin_words}. {p.site.note}".strip() if p.site.note else signin_words)
         price = float(self.data.get("price_per_gb") or 0)
         self._labels = {choice_label(c, p.sizes.get(c.key), price): c.key for c in F.CHOICES}
         self.quality_box.configure(values=list(self._labels))
@@ -436,10 +548,9 @@ class DownloaderApp:
             self.subs_info.set("No subtitles on this video (Clipping Studio makes its own with Whisper)")
         self.subs_check.configure(state="normal" if has_subs else "disabled")
         self.wm_check.configure(state="normal" if (p.has_watermark_choice or p.site.key == "tiktok") else "disabled")
-        self.download_btn.configure(state="disabled" if self.busy else "normal")
+        self.download_btn.configure(state="normal")
         self._quality_changed()
         self._check_duplicate()
-        self.set_status("")
 
     def selected_quality(self) -> str:
         return getattr(self, "_labels", {}).get(self.quality_var.get(), str(self.data.get("quality") or F.DEFAULT))
@@ -460,14 +571,13 @@ class DownloaderApp:
         audio = bool(F.choice(key).audio)
         self.subs_check.configure(state="disabled" if audio else
                                   ("normal" if (self.card.subtitle_langs or self.card.auto_subtitle_langs) else "disabled"))
-        site_label = self.card.site.label
         from clipping.downloader import paths
-        stem = paths.target_stem(DS.root_folder(self.data), site_label, self.card.info)
+        stem = paths.target_stem(DS.root_folder(self.data), self.card.site.label, self.card.info)
         self.folder_var.set(f"Saves to: {os.path.dirname(stem)}")
 
     def _check_duplicate(self):
         self._existing = None
-        if not self.card:
+        if not self.card or self.card.is_list:
             return
         rows = H.find(self.card.site.key, self.card.video_id)
         done = [r for r in rows if r.kind == "download"]
@@ -492,89 +602,31 @@ class DownloaderApp:
     def _show_existing(self):
         r = getattr(self, "_existing", None)
         if r and r.exists:
+            self.tabs.select(self.tab_hist)
             self.select_entry(r.id)
 
     # ------------------------------------------------------------------ download
     def start_download(self):
         p = self.card
-        if not p or p.is_list or self.busy:
+        if not p or p.is_list:
             return
         r = getattr(self, "_existing", None)
         if r is not None and r.exists and not messagebox.askyesno(
                 APP_NAME, f"You downloaded this video on {r.day}.\n\nDownload another copy?", parent=self.root):
+            return
+        if self.dq.has_url(p.url):
+            self.set_status("This video is already in the queue.")
             return
         self.data["quality"] = self.selected_quality()
         self.data["subtitles"] = bool(self.subs_var.get())
         self.data["sub_langs"] = self.langs_var.get().strip() or "en"
         self.data["no_watermark"] = bool(self.wm_var.get())
         DS.save(self.data, self.settings_file)
-        req = DL.Request(
-            url=p.url, quality=self.data["quality"], root=DS.root_folder(self.data),
-            subtitles=self.data["subtitles"], sub_langs=self.data["sub_langs"],
-            auto_subs=bool(self.data.get("auto_subs", True)), no_watermark=self.data["no_watermark"],
-            cookies_browser=str(self.data.get("cookies_browser") or ""),
-            speed_limit=str(self.data.get("speed_limit") or ""), info=p.info)
-        self.cancel = threading.Event()
-        self.busy = True
-        self.download_btn.configure(state="disabled")
-        self.cancel_btn.configure(state="normal")
-        self.progress.configure(value=0)
-        self.prog_var.set("Starting…")
-        self.prog_frame.pack(fill="x", pady=(0, 6), before=self.hist_frame)
-        self.set_status(f"Downloading “{p.title}”…")
-        cancel = self.cancel
+        self.dq.add(p.url, self.data["quality"], title=p.title, info=p.info, options=self.job_options())
+        self.set_status(f"Added “{p.title}” to the queue.")
 
-        def work():
-            try:
-                res = self.download_fn(req, progress=lambda d: self._post("progress", d), cancel=cancel)
-            except DL.Cancelled:
-                self._post("download_done", None, "Stopped. Press Download again to carry on from where it stopped.")
-                return
-            except DL.DownloadError as e:
-                self._post("download_done", None, str(e))
-                return
-            except Exception as e:  # noqa: BLE001
-                self._post("download_done", None, PR.describe_error(e, p.site))
-                return
-            self._post("download_done", res, "")
-
-        threading.Thread(target=work, daemon=True).start()
-
-    def stop_download(self):
-        if self.cancel is not None:
-            self.cancel.set()
-            self.prog_var.set("Stopping…")
-
-    def _on_progress(self, d: dict):
-        done, total = d.get("done") or 0, d.get("total") or 0
-        if d.get("stage") == "finished":
-            self.progress.configure(value=100)
-            self.prog_var.set("Joining sound and picture, saving the cover…")
-            return
-        if total:
-            self.progress.configure(value=min(100, done * 100 / total))
-        parts = [f"{F.human_size(done)} of {F.human_size(total)}" if total else F.human_size(done)]
-        if d.get("speed"):
-            parts.append(f"{d['speed'] / 1024 ** 2:.1f} MB/s")
-        eta = d.get("eta")
-        if eta:
-            parts.append(f"{int(eta) // 60} min {int(eta) % 60} s left" if eta >= 60 else f"{int(eta)} s left")
-        self.prog_var.set("  ·  ".join(parts))
-
-    def _on_download_done(self, res: DL.Result | None, message: str):
-        self.busy = False
-        self.cancel = None
-        self.cancel_btn.configure(state="disabled")
-        self.download_btn.configure(state="normal" if self.card and not self.card.is_list else "disabled")
-        if res is None:
-            self.prog_frame.pack_forget()
-            self.set_status(message, COLORS["bad"] if not message.startswith("Stopped") else COLORS["text"])
-            return
-        self.prog_frame.pack_forget()
-        self.set_status(f"Saved: {res.path}", COLORS["ok"])
-        self.refresh_history()
-        self.select_entry(res.entry.id)
-        self._check_duplicate()
+    def _on_queue_changed(self, job):
+        QueuePanelMixin._on_queue_changed(self, job)
 
     # ------------------------------------------------------------------ history
     def refresh_history(self):
@@ -648,76 +700,6 @@ class DownloaderApp:
                                parent=self.root):
             H.forget(e.id)
             self.refresh_history()
-
-    # ------------------------------------------------------------------ settings
-    def open_settings(self):
-        win = tk.Toplevel(self.root)
-        win.title("Downloader settings")
-        win.transient(self.root)
-        win.configure(background=COLORS["bg"])
-        body = ttk.Frame(win, style="Card.TFrame", padding=14)
-        body.pack(fill="both", expand=True, padx=10, pady=10)
-        body.columnconfigure(1, weight=1)
-        v_root = tk.StringVar(value=str(self.data.get("root") or ""))
-        v_price = tk.StringVar(value=str(self.data.get("price_per_gb") or ""))
-        v_browser = tk.StringVar(value=str(self.data.get("cookies_browser") or ""))
-        v_speed = tk.StringVar(value=str(self.data.get("speed_limit") or ""))
-        v_auto = tk.BooleanVar(value=bool(self.data.get("auto_subs", True)))
-
-        def row(r, label, widget, help_text=""):
-            ttk.Label(body, text=label, style="Card.TLabel").grid(row=r * 2, column=0, sticky="w", pady=(8, 0))
-            widget.grid(row=r * 2, column=1, sticky="we", padx=(10, 0), pady=(8, 0))
-            if help_text:
-                ttk.Label(body, text=help_text, style="Help.TLabel", wraplength=460, justify="left").grid(
-                    row=r * 2 + 1, column=1, sticky="w", padx=(10, 0))
-
-        folder_row = ttk.Frame(body, style="Card.TFrame")
-        ttk.Entry(folder_row, textvariable=v_root, width=44).pack(side="left", fill="x", expand=True)
-
-        def pick():
-            d = filedialog.askdirectory(parent=win, initialdir=os.path.expanduser(v_root.get() or "~"))
-            if d:
-                v_root.set(d)
-        ttk.Button(folder_row, text="Change…", command=pick).pack(side="left", padx=(6, 0))
-        row(0, "Keep videos in", folder_row, "Each video goes in <site>/<creator>/ inside this folder.")
-        row(1, "Data price (KSh per GB)", ttk.Entry(body, textvariable=v_price, width=10),
-            "Your bundle price, so each preview shows what a download costs. Leave empty to hide it.")
-        row(2, "Sign in with cookies from", ttk.Combobox(body, textvariable=v_browser, values=BROWSERS,
-                                                         state="readonly", width=14),
-            "For Instagram, X and videos that need you logged in: pick the browser where you are logged in. "
-            "Firefox works best on Ubuntu. Your cookies stay on this computer.")
-        row(3, "Speed limit", ttk.Entry(body, textvariable=v_speed, width=10),
-            "For example 1M for 1 MB/s, or 500K. Empty means as fast as the internet allows.")
-        row(4, "", ttk.Checkbutton(body, text="Use automatic subtitles when the creator made none",
-                                   variable=v_auto, style="Card.TCheckbutton"))
-
-        def save():
-            price_text = v_price.get().strip().replace(",", "")
-            try:
-                price = float(price_text) if price_text else 0.0
-                if price < 0:
-                    raise ValueError
-            except ValueError:
-                messagebox.showwarning(APP_NAME, "The data price should be a number, like 100.", parent=win)
-                return
-            if v_speed.get().strip() and PR.parse_speed(v_speed.get()) is None:
-                messagebox.showwarning(APP_NAME, "The speed limit should look like 1M or 500K.", parent=win)
-                return
-            self.data.update({"root": v_root.get().strip() or DS.DEFAULTS["root"], "price_per_gb": price,
-                              "cookies_browser": v_browser.get().strip(), "speed_limit": v_speed.get().strip(),
-                              "auto_subs": bool(v_auto.get())})
-            DS.save(self.data, self.settings_file)
-            win.destroy()
-            if self.card is not None:
-                self.show_card(self.card, None if self._thumb_img is None else None)
-            self.set_status("Settings saved.", COLORS["ok"])
-
-        btns = ttk.Frame(body, style="Card.TFrame")
-        btns.grid(row=20, column=0, columnspan=2, sticky="e", pady=(14, 0))
-        ttk.Button(btns, text="Cancel", command=win.destroy).pack(side="right")
-        ttk.Button(btns, text="Save", command=save).pack(side="right", padx=(0, 6))
-        self.settings_win = win
-        return win
 
 
 def main(argv=None):

@@ -200,9 +200,13 @@ python clipping_downloader.py            # or the "Clipping Downloader" icon (ba
 1. Paste a link and press **Look up**. A card shows the cover, title, length, views and the size of each quality. Set your data price (KSh per GB) in **Settings** to see what each download costs.
 2. Pick the quality (720p is plenty for Shorts), subtitles and **No watermark**, then **Download**. **Stop** keeps what was downloaded, so the next Download carries on.
 3. Files go to `~/Videos/Clipping Downloads/<site>/<creator>/` (change it in Settings). The same video is never downloaded twice without asking.
-4. Select a video in the list and press **Make clips** (Clipping Studio, no second download) or **Open in Clip Editor**.
+4. Downloads go into the **Queue** tab: Pause, Carry on, Retry, Stop, reorder, a speed limit and **Only on Wi-Fi**. Closing the Downloader keeps the queue; it carries on next time.
+5. Paste a **playlist or channel** link to list its newest videos, filter them (last 7 days, over 1M views, length, title words, newest 10), tick the ones you want and press **Download ticked**. **Save as Source…** keeps the channel and filter in the **Sources** tab, so **Check for new videos** finds only what is new. **Many links…** takes a whole list at once.
+6. In the **Downloaded** tab, select a video and press **Make clips** (Clipping Studio, no second download) or **Open in Clip Editor**.
 
-Instagram and X need you signed in: in Settings, pick the browser where you are logged in (Firefox works best on Ubuntu). Your cookies stay on your computer. To see which sites work for you, put one link per line in a file and run `python scripts/check_sites.py links.txt`.
+yt-dlp is checked for updates once a day; Settings has **Check now** and **Go back** if a new version is worse.
+
+Instagram and X need you signed in: in Settings, pick the browser where you are logged in (Firefox works best on Ubuntu) and press **Check where I'm logged in**. Your cookies stay on your computer. To see which sites work for you, put one link per line in a file and run `python scripts/check_sites.py links.txt`.
 
 ## ✂️ Clip Editor (desktop app)
 

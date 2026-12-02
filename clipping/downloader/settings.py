@@ -20,6 +20,9 @@ DEFAULTS = {
     "price_per_gb": 0.0,              # KSh per GB of data; 0 = don't show a cost
     "cookies_browser": "",            # "" or firefox / chrome / chromium / brave / edge
     "speed_limit": "",                # e.g. "1M" (1 MB/s) or "" for no limit
+    "wifi_only": False,               # hold the queue on mobile data
+    "parallel": 1,                    # downloads at a time
+    "auto_update": True,              # check for a new yt-dlp once a day
 }
 
 
