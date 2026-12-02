@@ -11,6 +11,12 @@ All notable changes to the **OpenSource Clipping** project will be documented in
 ## [Unreleased]
 
 ### Added
+- Upgrade phase 4, **frame strip** in the Clip Editor (`clipping/editor/frames_strip.py`, `clipping/editor/gui/frame_strip_panel.py`):
+  - Small pictures of the video on screen under the player, every 5 s, 1 s, ½ s or every frame (kept in `~/.cache/clipping/frames/`, the last 40 videos). Click to go there; Left/Right (or , and .) step one frame.
+  - **Mark start / Mark end** land on whole frames; the marks show on the strip.
+  - **Cover**: use this frame, or **Find the 3 best cover frames** of your cut (sharpness, faces, movement; dark or flat frames lose), each one press away from being the cover.
+  - **Stills…**: this frame, every N seconds of a moment, or the best covers, full size as PNG or JPG.
+  - The strip can be hidden (**Frames** tick box); it starts hidden on screens 820 px high or less.
 - Upgrade phase 3, **new look and Home screen**:
   - **Clipping Home** (`clipping_home.py`, `clipping/gui/home_app.py`): one window with three big tiles, **Download**, **Make clips** and **Edit and post**; **Waiting for you** (downloads in the queue and failed, edits made today, exported videos not posted yet); **Latest downloads** with **Make clips** and **Edit** for each. It refreshes when you come back to it.
   - **Light or dark look and a colour per channel** (`clipping/ui/theme.py`): Kids orange, Sports green, GTA 6 purple, or the usual orange for all channels. Chosen on Home, kept in `look_settings.json`, and used by Home, Clipping Studio, Clip Editor and the Downloader (a thin bar in the channel colour along the top of each window). The light look with no channel is the same colours as before.
@@ -62,6 +68,8 @@ All notable changes to the **OpenSource Clipping** project will be documented in
   - Drag a reaction thumbnail from the Reactions picker onto the timeline to put it in there.
 
 ### Changed
+- Clip Editor: **Left** and **Right** now step one frame; **Shift+Left** and **Shift+Right** step one second (what plain Left and Right did before).
+- Clip Editor: the player gives up height before the rows under it, so on a small screen the buttons under the player are never pushed out of sight.
 - Clip Editor: pop-up text is now anchored to its moment (like captions and sound effects), so it follows when moments are dragged, trimmed or reordered. Pop-ups in older edits are anchored where they show, so those edits look the same.
 
 ### Added

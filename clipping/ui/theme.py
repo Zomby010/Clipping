@@ -167,6 +167,9 @@ def style_base(root, st, base_font, C: dict) -> None:
                  lightcolor=C["card"], darkcolor=C["card"], focuscolor=C["accent"])
     st.map("TButton", background=[("pressed", C["rail_hover"]), ("active", C["rail"])],
            bordercolor=[("active", C["accent"])])
+    st.configure("TMenubutton", background=C["card"], foreground=C["text"], bordercolor=C["line"],
+                 lightcolor=C["card"], darkcolor=C["card"], arrowcolor=C["text"])
+    st.map("TMenubutton", background=[("pressed", C["rail_hover"]), ("active", C["rail"])])
     for name in ("TCheckbutton", "TRadiobutton"):
         st.configure(name, indicatorbackground=C["field"], indicatorforeground=C["text"],
                      indicatormargin=(0, 0, 6, 0))

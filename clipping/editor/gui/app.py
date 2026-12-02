@@ -40,6 +40,7 @@ from clipping.editor import importer
 from clipping.editor import project as P
 from clipping.editor import script as S_script  # phase 3
 from clipping.editor.gui.story_panels import StoryPanelsMixin  # phase 3
+from clipping.editor.gui.frame_strip_panel import FrameStripMixin   # upgrade phase 4
 from clipping.ui import theme
 from clipping.editor.gui.integration_panels import IntegrationPanelsMixin
 from clipping.editor.gui.platform_panels import PlatformPanelsMixin
@@ -89,7 +90,7 @@ ui_font = theme.ui_font   # kept under its old name
 
 
 class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin, MotionPanelsMixin, ExtrasPanelsMixin, TextPanelsMixin, StoryPanelsMixin, ReactionPanelsMixin, SoundPanelsMixin, ReviewPanelsMixin, PlatformPanelsMixin,
-                IntegrationPanelsMixin):
+                IntegrationPanelsMixin, FrameStripMixin):
     APP_NAME = APP_NAME
     COLORS = COLORS
 
@@ -167,6 +168,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         theme.accent_button(st, "Accent.TButton", base, COLORS, padding=(18, 7), size_up=1)
         st.configure("TButton", padding=(10, 4))   # the editor is packed tight: keep its buttons as they were
         st.configure("Small.TButton", padding=(6, 2))
+        st.configure("Small.TMenubutton", padding=(6, 2))
         st.configure("Sash", sashthickness=8, gripcount=0, background=COLORS["bg"])
         st.configure("TNotebook.Tab", padding=(9, 5))
         st.configure("Treeview", rowheight=24)
@@ -339,7 +341,8 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         ttk.Checkbutton(second, text="Stop after each moment", variable=self.one_moment,
                         style="Card.TCheckbutton").pack(side="right")
 
-        holder = tk.Frame(parent, background=COLORS["player"])
+        holder = tk.Frame(parent, background=COLORS["player"], height=140)
+        holder.pack_propagate(False)   # takes the room left after the rows below it, so they never fall off
         holder.pack(fill="both", expand=True, pady=6)
         self.player = preview.make_player(holder, COLORS["player"])
         self.player.widget.pack(fill="both", expand=True)
@@ -357,6 +360,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         self.slider.bind("<ButtonRelease-1>", self._slider_released)
         if self.player.name != "mpv":
             ttk.Button(controls, text="Open in video player", command=self.player.open_external).pack(side="left", padx=(6, 0))
+        self._build_frame_strip(parent)   # upgrade phase 4
 
         marks = ttk.Frame(parent, style="Card.TFrame")
         marks.pack(fill="x", pady=(6, 0))
@@ -534,7 +538,9 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
             return handler
 
         for key, fn in (("i", self.mark_start), ("o", self.mark_end), ("<space>", self.toggle_play),
-                        ("<Left>", lambda: self.step(-1)), ("<Right>", lambda: self.step(1)),
+                        ("<Left>", lambda: self.step_frame(-1)), ("<Right>", lambda: self.step_frame(1)),
+                        ("<Shift-Left>", lambda: self.step(-1)), ("<Shift-Right>", lambda: self.step(1)),
+                        ("<comma>", lambda: self.step_frame(-1)), ("<period>", lambda: self.step_frame(1)),
                         ("<Delete>", self.delete_selected)):
             r.bind_all(key if key.startswith("<") else f"<Key-{key}>", plain(fn))
 
@@ -812,7 +818,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
     def mark_start(self):
         if not self._can_mark():
             return
-        self.mark_in = self.player.time()
+        self.mark_in = self._snap(self.player.time())    # whole frames (upgrade phase 4)
         if self.mark_out is not None and self.mark_out <= self.mark_in:
             self.mark_out = None
         self._show_marks()
@@ -820,7 +826,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
     def mark_end(self):
         if not self._can_mark():
             return
-        t = self.player.time()
+        t = self._snap(self.player.time())
         if self.mark_in is not None and t <= self.mark_in:
             self.status("The end must be after the start.")
             return
@@ -1096,6 +1102,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
                 self._stop_at = None
             self.draw_timeline()
             self._update_react_where()
+            self._strip_update()
         except Exception:
             pass
         self.root.after(200, self._tick)
