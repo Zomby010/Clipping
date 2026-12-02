@@ -40,6 +40,7 @@ from clipping.editor import importer
 from clipping.editor import project as P
 from clipping.editor import script as S_script  # phase 3
 from clipping.editor.gui.story_panels import StoryPanelsMixin  # phase 3
+from clipping.editor.gui.integration_panels import IntegrationPanelsMixin
 from clipping.editor.gui.platform_panels import PlatformPanelsMixin
 from clipping.editor.gui.review_panels import ReviewPanelsMixin
 from clipping.editor.gui.reaction_panels import ReactionPanelsMixin
@@ -113,7 +114,8 @@ def ui_font(root) -> tuple[str, int]:
     return (family, 10)
 
 
-class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin, MotionPanelsMixin, ExtrasPanelsMixin, TextPanelsMixin, StoryPanelsMixin, ReactionPanelsMixin, SoundPanelsMixin, ReviewPanelsMixin, PlatformPanelsMixin):
+class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin, MotionPanelsMixin, ExtrasPanelsMixin, TextPanelsMixin, StoryPanelsMixin, ReactionPanelsMixin, SoundPanelsMixin, ReviewPanelsMixin, PlatformPanelsMixin,
+                IntegrationPanelsMixin):
     APP_NAME = APP_NAME
     COLORS = COLORS
 
@@ -302,7 +304,8 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         btns = ttk.Frame(parent, style="Card.TFrame")
         btns.pack(fill="x", pady=(4, 8))
         ttk.Button(btns, text="Add video…", command=self.add_video).pack(side="left")
-        ttk.Button(btns, text="Remove video", command=self.remove_video).pack(side="left", padx=4)
+        ttk.Button(btns, text="Remove", command=self.remove_video).pack(side="left", padx=4)
+        ttk.Button(btns, text="Find clips…", command=self.find_clips_with_clipsai).pack(side="left")
 
         ttk.Label(parent, text="Type moments from the selected video", style="Card.TLabel").pack(anchor="w")
         type_row = ttk.Frame(parent, style="Card.TFrame")
@@ -505,6 +508,8 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         sp.bind("<<ComboboxSelected>>", lambda e: self._framing_changed())
         self._build_original_level(t)   # phase 3: the moment's own sound
         ttk.Button(t, text="Use for every moment", command=self.framing_to_all).pack(anchor="w", pady=(14, 4))
+        ttk.Button(t, text="Follow the speaker (ClipsAI)",
+                   command=self.follow_speaker_with_clipsai).pack(anchor="w", pady=(0, 4))
         self.auto_info = tk.StringVar()
         ttk.Label(t, textvariable=self.auto_info, style="Help.TLabel", wraplength=255, justify="left").pack(anchor="w")
         ttk.Frame(t, style="Card.TFrame", height=8).pack()
@@ -533,6 +538,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
 
     def _bind_keys(self):
         r = self.root
+        r.bind("<FocusIn>", self._reload_if_changed, add="+")   # picks up changes Claude made to this edit
         r.bind_all("<Control-z>", lambda e: self.undo())
         r.bind_all("<Control-y>", lambda e: self.redo())
         r.bind_all("<Control-Z>", lambda e: self.redo())
@@ -601,10 +607,29 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         try:
             self.project.folder = self.ensure_folder()   # phase 3: voice_clips() finds the voice files from here
             P.save(self.project, self.project.folder)
+            self._saved_mtime = self._file_mtime()
             if note:
                 self.status(note)
         except OSError as e:
             self.status(f"Could not save: {e}")
+
+    def _file_mtime(self) -> float:
+        try:
+            return os.path.getmtime(os.path.join(self.folder, P.PROJECT_FILE)) if self.folder else 0.0
+        except OSError:
+            return 0.0
+
+    def _reload_if_changed(self, _event=None):
+        """Claude (or another window) changed this edit's file: show that version."""
+        if self.busy or not self.folder or getattr(self, "_saved_mtime", None) is None:
+            return
+        if self._file_mtime() > self._saved_mtime + 0.5:
+            keep = self.history
+            self.open_project(self.folder, quiet=True)
+            keep.record(self.project)          # Undo goes back to before the change
+            self.history = keep
+            self.status("This edit was changed outside the window (by Claude?). Showing the new version; "
+                        "Undo takes it back.")
 
     def commit(self, note: str | None = None, keep_selection: str | None = None):
         """Call after every change: undo point, autosave, redraw."""
@@ -1411,6 +1436,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         repaired = S_script.repair(project)
         self.project, self.folder = project, folder
         self.history = P.History(project)
+        self._saved_mtime = self._file_mtime()
         self.settings["last_project"] = folder
         save_settings(self.settings)
         self.preview_path = None
