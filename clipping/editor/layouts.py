@@ -186,10 +186,14 @@ def frame_look(project) -> dict:
     """The channel's frame look with this edit's choices on top."""
     base = dict(FRAME_STYLES.get(project.channel, FRAME_STYLES["Other"]))
     own = project.frame if isinstance(getattr(project, "frame", None), dict) else {}
-    for key in ("bar", "bar_text", "border"):
-        value = str(own.get(key) or "").lstrip("#")
+    for key, own_key in (("bar", "bar"), ("bar_text", "bar_text"), ("accent", "accent"),
+                         ("border", "border_colour")):        # "border" itself is the on/off tick
+        value = str(own.get(own_key) or "").lstrip("#")
         if re.fullmatch(r"[0-9a-fA-F]{6}", value):
             base[key] = value.upper()
+    from clipping.editor.styles import FONTS
+    if own.get("font") in FONTS:                               # phase 5b: the brand kit's font
+        base["font"] = own["font"]
     base.update({
         "title": own.get("title") if own.get("title") in TITLE_MODES else "off",
         "text": str(own.get("text") or ""),

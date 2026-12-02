@@ -11,6 +11,12 @@ All notable changes to the **OpenSource Clipping** project will be documented in
 ## [Unreleased]
 
 ### Added
+- Upgrade phase 5b, **brand kit per channel** (`clipping/brand_kits.py`, `clipping/editor/gui/brand_kit_panel.py`):
+  - One kit per channel in `brand_kits.json` (move it with `$CLIPPING_BRAND_KITS`): caption font, colours and position; title bar, accent and border colours and font; logo; intro and outro stings; voice and voice effect; the layout new moments start with; the Studio's caption style. Logo and stings are copied into `brand/<channel>/`.
+  - Clip Editor: **Brand kit…** window (take from this edit, save, save and use, starting look). A saved kit is used on every new edit of its channel; the intro stays first and the outro last.
+  - Studio: **Brand kit** picker fills the voice, caption style and logo watermark.
+  - Channels without a saved kit look exactly as before. Caption style overrides can now also set the font and colours.
+- Build brief for phases 9 to 12 on the laptop: `docs/plans/build-phases-9-12.md`.
 - Upgrade phase 5a, **layouts, title bar and border** in the Clip Editor (`clipping/editor/layouts.py`, `clipping/editor/gui/layout_panels.py`):
   - Two new framings per moment: **Split screen** (gameplay box on top, face box below; share of the height and face-on-top can be changed) and **Picture in picture** (face box in a corner, size and corner can be changed, clear of the platform's buttons).
   - **Set the boxes…** window to drag the gameplay and face boxes on a still; **Find the face** (OpenCV); boxes remembered per creator (from the Downloader's note) in the editor's settings.
