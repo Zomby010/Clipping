@@ -25,7 +25,8 @@ import time
 from dataclasses import dataclass
 from datetime import datetime
 
-from clipping.editor import audio_mix, framing, overlays, reactions, text_layers
+from clipping.editor import audio_mix, framing, looks, overlays, reactions, text_layers
+from clipping.editor import timeline as TL
 from clipping.editor.project import Project, Segment, Source, safe_name
 
 
@@ -83,7 +84,7 @@ def video_filter(seg: Segment, src: Source, q: Quality, label_in: str, label_out
     W, H = q.width, q.height
     speed = seg.speed or 1.0
     head = f"{label_in}setpts=(PTS-STARTPTS)/{_num(speed)}"
-    tail = f"fps={q.fps},format=yuv420p,setsar=1{label_out}"
+    tail = f"{looks.filter_chain(seg.look)}fps={q.fps},format=yuv420p,setsar=1{label_out}"   # phase B: colour
     fr = seg.framing
     if fr.mode == "fit_blur":
         bw, bh = max(2, (W // 8) // 2 * 2), max(2, (H // 8) // 2 * 2)
@@ -209,8 +210,7 @@ def build_command(project: Project, out_path: str, q: Quality = EXPORT,
     n = len(project.segments)
     k = n  # next input number
     if joined is None:
-        both = "".join(f"[v{i}][a{i}]" for i in range(n))
-        parts.append(f"{both}concat=n={n}:v=1:a=1[vcat][acat]")
+        parts += join_filters(project.segments)
     else:
         k = 1
     last = "vcat"
@@ -288,9 +288,47 @@ def build_command(project: Project, out_path: str, q: Quality = EXPORT,
     return cmd
 
 
+XFADE = {"fade": "fadeblack", "dissolve": "fade", "slide": "slideleft", "zoom": "zoomin"}
+
+
+def has_transitions(segments) -> bool:
+    return any(TL.overlap(segments, i) > 0 for i in range(len(segments)))
+
+
+def join_filters(segments) -> list[str]:
+    """Join [v0][a0] … into [vcat][acat]: one concat when every join is a cut
+    (as before phase B), else a chain of xfade / acrossfade for the transitions."""
+    n = len(segments)
+    if not has_transitions(segments):
+        both = "".join(f"[v{i}][a{i}]" for i in range(n))
+        return [f"{both}concat=n={n}:v=1:a=1[vcat][acat]"]
+    parts = []
+    for i in range(n):   # xfade needs the same time base on both sides
+        parts.append(f"[v{i}]settb=AVTB[vt{i}]")
+    vlast, alast = "vt0", "a0"
+    pieces = TL.layout(segments)
+    for i in range(1, n):
+        d = TL.overlap(segments, i)
+        vout, aout = ("vcat", "acat") if i == n - 1 else (f"vj{i}", f"aj{i}")
+        if d > 0:
+            kind = XFADE.get(segments[i].join, "fade")
+            parts.append(f"[{vlast}][vt{i}]xfade=transition={kind}:duration={_num(d)}:"
+                         f"offset={_num(pieces[i].edit_start)},settb=AVTB[{vout}]")
+            parts.append(f"[{alast}][a{i}]acrossfade=d={_num(d)}:c1=tri:c2=tri[{aout}]")
+        else:
+            parts.append(f"[{vlast}][vt{i}]concat=n=2:v=1:a=0,settb=AVTB[{vout}]")
+            parts.append(f"[{alast}][a{i}]concat=n=2:v=0:a=1[{aout}]")
+        vlast, alast = vout, aout
+    return parts
+
+
 def segment_input_args(project: Project, seg: Segment, q: Quality) -> list[str]:
     """ffmpeg input options that read one moment from its video (fast seek)."""
     src = project.source(seg.source_id)
+    if seg.freeze:                       # phase B: one picture, held
+        if seg.reaction:
+            return reactions.input_args(src.path, 0.5, q.fps)
+        return ["-ss", _num(seg.source_in), "-t", "0.5", "-i", src.path]
     if seg.reaction:
         return reactions.input_args(src.path, seg.source_out - seg.source_in, q.fps)
     return ["-ss", _num(seg.source_in), "-t", _num(seg.source_out - seg.source_in), "-i", src.path]
@@ -300,6 +338,13 @@ def segment_filters(project: Project, seg: Segment, q: Quality, i: int) -> list[
     """The picture and sound chains of one moment, input ``i``, giving [v<i>] and [a<i>]."""
     src = project.source(seg.source_id)
     talk_cut = REMOVE_TALKING.get((project.voices or {}).get("remove_talking") or "", "")   # phase 3
+    if seg.freeze:                       # phase B: the first frame, framed, held; its own sound pauses
+        hold = _num(seg.freeze)
+        return [f"[{i}:v]trim=end_frame=1[fz{i}]",
+                video_filter(seg, src, q, f"[fz{i}]", f"[fzv{i}]"),
+                f"[fzv{i}]tpad=stop_mode=clone:stop_duration={hold},trim=duration={hold},"
+                f"setpts=PTS-STARTPTS[v{i}]",
+                f"anullsrc=r=48000:cl=stereo,atrim=0:{hold},asetpts=PTS-STARTPTS[a{i}]"]
     return [video_filter(seg, src, q, f"[{i}:v]", f"[v{i}]"),
             audio_filter(seg, src, i, f"[a{i}]", level=original_level(project, seg),
                          remove_talking="" if seg.reaction else talk_cut)]
@@ -622,21 +667,25 @@ def make_preview(project: Project, project_dir: str, on_progress=None, cancel=No
     t0 = time.monotonic()
     pieces, made = make_pieces(project, project_dir, part(0.0, 0.5), cancel, log)
     timings["pieces"], timings["pieces_made"] = round(time.monotonic() - t0, 2), made
-    key = hashlib.sha1("|".join(os.path.basename(p) for p in pieces).encode()).hexdigest()[:16]
-    joined = os.path.join(folder, f"joined-{key}.mkv")
+    joined = None
     t1 = time.monotonic()
-    if not (os.path.exists(joined) and os.path.getsize(joined) > 0):
-        join_pieces(pieces, joined + ".part.mkv")
-        os.replace(joined + ".part.mkv", joined)
-    else:
-        os.utime(joined)
+    if not has_transitions(project.segments):
+        # plain cuts: join the pieces without re-encoding (phase B transitions need the pieces apart)
+        key = hashlib.sha1("|".join(os.path.basename(p) for p in pieces).encode()).hexdigest()[:16]
+        joined = os.path.join(folder, f"joined-{key}.mkv")
+        if not (os.path.exists(joined) and os.path.getsize(joined) > 0):
+            join_pieces(pieces, joined + ".part.mkv")
+            os.replace(joined + ".part.mkv", joined)
+        else:
+            os.utime(joined)
     timings["join"] = round(time.monotonic() - t1, 2)
     tmp = out + ".part.mp4"
     t2 = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="clipedit_") as work:
         layers = text_layers_for(project, PREVIEW, work, fonts, log)
         visuals = visual_layers_for(project, PREVIEW, work, log)
-        run(build_command(project, tmp, PREVIEW, layers, visuals, voices, joined=joined),
+        run(build_command(project, tmp, PREVIEW, layers, visuals, voices,
+                          pieces=None if joined else pieces, joined=joined),
             project.total_length, part(0.5, 1.0), cancel, log)
     timings["final"] = round(time.monotonic() - t2, 2)
     for old in os.listdir(folder):  # keep the folder small
@@ -646,7 +695,7 @@ def make_preview(project: Project, project_dir: str, on_progress=None, cancel=No
             except OSError:
                 pass
     os.replace(tmp, out)
-    _tidy(folder, "joined-", {joined}, 3)
+    _tidy(folder, "joined-", {joined} if joined else set(), 3)
     return out
 
 

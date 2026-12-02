@@ -184,15 +184,20 @@ class TimelineMixin:
         for p in timeline.layout(self.project.segments):
             x0, x1 = x_of(p.edit_start), x_of(p.edit_end)
             chosen = p.index == sel
-            react = self.project.segments[p.index].reaction
+            seg = self.project.segments[p.index]
+            react = seg.reaction
             c.create_rectangle(x0 + 1, moments_y + 1, x1 - 1, moments_y + LANE_H - 1,
-                               fill=colors["react" if react else "seg"],
+                               fill="#d0ebff" if seg.freeze else colors["react" if react else "seg"],
                                outline=colors["react_line"] if react else colors["seg_sel" if chosen else "seg_line"],
                                width=3 if chosen else 1, stipple="gray50" if p.index == dragging else "",
                                tags=(f"seg{p.index}",))
             if x1 - x0 > 18:
                 c.create_text((x0 + x1) / 2, moments_y + LANE_H / 2, text=str(p.index + 1), fill=colors["text"],
                               font=(self.base_font[0], 9, "bold"))
+            d = timeline.overlap(self.project.segments, p.index)   # phase B: a transition overlaps the two
+            if d > 0:
+                c.create_rectangle(x0, moments_y, x_of(p.edit_start + d), moments_y + LANE_H, fill="#1971c2",
+                                   stipple="gray50", outline="#1971c2")
         # --- phase 3: Voice-over lane, one block per script line ---
         vy = LANE_TOP + LANES.index("Voice-over") * (LANE_H + 2)
         for ln in S_script.visible(self.project):
@@ -331,8 +336,8 @@ class TimelineMixin:
             seg = self.project.segments[d["index"]]
             if d["mode"] == "out":
                 t = max(d["start"] + 0.1, t)
-                if seg.reaction:
-                    t = min(t, d["start"] + 10.0)
+                if seg.reaction or seg.freeze:
+                    t = min(t, d["start"] + (5.0 if seg.freeze else 10.0))
                 else:
                     src = self.project.source(seg.source_id)
                     limit = src.duration if src and src.duration else float("inf")
@@ -340,7 +345,7 @@ class TimelineMixin:
                 d["ghost"] = (d["start"], t)
             else:
                 t = min(d["end"] - 0.1, t)
-                if not seg.reaction:
+                if not (seg.reaction or seg.freeze):
                     t = max(t, d["start"] - d["source_in"] / d["speed"])
                 d["ghost"] = (t, d["end"])
             a, b = d["ghost"]
@@ -385,13 +390,17 @@ class TimelineMixin:
         seg = self.project.segments[i]
         if d["mode"] in ("in", "out"):
             a, b = d["ghost"]
-            if seg.reaction:
+            if seg.reaction or seg.freeze:
+                before = seg.length
                 self.project.trim_to(i, d["mode"], b - a)
+                if seg.length == before:
+                    self.draw_timeline()
+                    return
             elif d["mode"] == "out":
                 self.project.trim_to(i, "out", d["source_in"] + (b - d["start"]) * d["speed"])
             else:
                 self.project.trim_to(i, "in", d["source_in"] + (a - d["start"]) * d["speed"])
-            if self.project.segments[i].source_in == d["source_in"] and \
+            if not seg.freeze and self.project.segments[i].source_in == d["source_in"] and \
                     self.project.segments[i].source_out == d["source_out"]:
                 self.draw_timeline()
                 return

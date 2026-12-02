@@ -112,7 +112,7 @@ def _segment_for(project, cap: dict):
         return own
     # The moment was split and this line is now in the other half.
     for i, s in enumerate(project.segments):
-        if s.source_id == own[1].source_id and s.source_in <= mid <= s.source_out:
+        if s.source_id == own[1].source_id and not s.freeze and s.source_in <= mid <= s.source_out:
             return i, s
     return own  # nudged: words outside the moment are simply not shown
 

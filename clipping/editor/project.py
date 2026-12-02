@@ -103,10 +103,19 @@ class Segment:
     # An inserted reaction (see reactions.py), and whether inserting it cut a moment in two.
     reaction: bool = False
     split_here: bool = False
+    # --- phase B ---
+    # A freeze frame holds the picture at source_in for this many seconds (0 = a normal moment).
+    freeze: float = 0.0
+    # How this moment joins the one before (join, above): cut, fade, dissolve, slide, zoom,
+    # and how long the transition lasts. It overlaps the two moments.
+    join_seconds: float = 0.5
+    # Colour: {"brightness": -1..1, "contrast": 0..2, "saturation": 0..3, "warmth": -1..1, "preset": name}
+    look: dict = field(default_factory=dict)
+    # --- end phase B ---
 
     @property
     def length(self) -> float:
-        return timeline.segment_length(self.source_in, self.source_out, self.speed)
+        return timeline.piece_length(self)
 
 
 @dataclass
@@ -202,6 +211,8 @@ class Project:
         seg = Segment(source_id=source_id, source_in=max(0.0, start), source_out=end)
         if (self.defaults or {}).get("framing") in FRAMING_MODES:
             seg.framing.mode = self.defaults["framing"]
+        if isinstance((self.defaults or {}).get("look"), dict):   # phase B: "For all moments"
+            seg.look = dict(self.defaults["look"])
         if at is None:
             self.segments.append(seg)
         else:
@@ -245,6 +256,7 @@ class Project:
         seg.whole_clip = False      # you are cutting it up: it is yours now
         second = copy.deepcopy(seg)
         second.id = _new_id("seg")
+        second.join = "cut"        # the two halves play on with no transition between them
         seg.source_out = source_time
         second.source_in = source_time
         self.segments.insert(index + 1, second)
@@ -269,6 +281,9 @@ class Project:
         An inserted reaction has no "video time": its edges set its length."""
         seg = self.segments[index]
         seg.whole_clip = False
+        if seg.freeze:                      # phase B: a freeze frame's edges set how long it holds
+            seg.freeze = round(min(FREEZE_SECONDS[1], max(FREEZE_SECONDS[0], source_time)), 3)
+            return
         if seg.reaction:
             from clipping.editor import reactions
             lo, hi = reactions.SECONDS
@@ -419,3 +434,39 @@ class History:
         self._undo.append(self._last)
         self._last = self._redo.pop()
         return Project.from_dict(copy.deepcopy(self._last))
+
+
+# -------------------------------------------------------------------- phase B: freeze frame
+FREEZE_SECONDS = (0.3, 5.0)
+
+
+def add_freeze(project: Project, edit_time: float, hold: float = 1.5) -> Segment:
+    """Hold the picture showing at ``edit_time`` for ``hold`` seconds. The moment
+    there is split and the freeze plays in between (its own sound pauses; music
+    and voices carry on). Returns the freeze moment."""
+    hit = timeline.edit_to_source(project.segments, min(max(0.0, edit_time), max(0.0, project.total_length - 1e-3)))
+    if hit is None:
+        raise ValueError("Add some moments to your cut first.")
+    index, src_time = hit
+    seg = project.segments[index]
+    if seg.freeze:
+        raise ValueError("That is already a freeze frame. Make it longer or shorter instead.")
+    if seg.reaction:
+        raise ValueError("Freeze a moment of your own video, not an inserted reaction.")
+    hold = round(min(FREEZE_SECONDS[1], max(FREEZE_SECONDS[0], float(hold))), 2)
+    back = 0.1   # a frame a little before the end: the very last one may not decode
+    did_split = False
+    if src_time <= seg.source_in + 0.1:
+        at, frame = index, seg.source_in
+    elif src_time >= seg.source_out - 0.1:
+        at, frame = index + 1, round(max(seg.source_in, seg.source_out - back), 3)
+    else:
+        project.split_segment(index, round(src_time, 3))
+        at, frame, did_split = index + 1, round(src_time, 3), True
+    still = copy.deepcopy(seg)
+    still.id = _new_id("seg")
+    still.source_in, still.source_out = frame, round(frame + 0.04, 3)
+    still.speed, still.freeze, still.join = 1.0, hold, "cut"
+    still.whole_clip, still.captioned, still.split_here = False, True, did_split
+    project.segments.insert(at, still)
+    return still
