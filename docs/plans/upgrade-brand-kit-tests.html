@@ -1,0 +1,178 @@
+<title>Brand kit tests</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+/* Layout: one column checklist, sticky tally on top, grouped by phase. Same look as the phase test pages. */
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1d2330;--muted:#5d6779;--line:#dde1e8;--accent:#c2410c;--pass:#18794e;--fail:#c0262d;--on:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10141c;--card:#181e29;--fg:#eef0f5;--muted:#9aa4b6;--line:#2c3445;--accent:#ff8a4c;--pass:#4cc38a;--fail:#ff7b72;--on:#10141c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10141c;--card:#181e29;--fg:#eef0f5;--muted:#9aa4b6;--line:#2c3445;--accent:#ff8a4c;--pass:#4cc38a;--fail:#ff7b72;--on:#10141c;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 Inter,system-ui,sans-serif;padding-block:0 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:760px;margin:0 auto}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;text-wrap:balance}
+h1{font-size:28px;margin:24px 0 4px}
+h2{font-size:18px;margin:28px 0 4px}
+p{margin:4px 0 8px;color:var(--muted)}
+code{overflow-wrap:anywhere;color:var(--fg);font-size:13px}
+#bar{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);border-bottom:1px solid var(--line);padding-block:10px;z-index:2;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;gap:4px 16px}
+#save{color:var(--muted)}#save.err{color:var(--fail)}
+.t{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:8px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 8px}
+.t b{color:var(--accent);font-variant-numeric:tabular-nums}
+.exp{color:var(--muted)}
+.ctl{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+button{font:600 13px Inter,sans-serif;border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:7px;padding:6px 14px;cursor:pointer}
+button.p[aria-pressed="true"]{background:var(--pass);border-color:var(--pass);color:var(--on)}
+button.f[aria-pressed="true"]{background:var(--fail);border-color:var(--fail);color:var(--on)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input{flex:1 1 200px;min-width:0;font:inherit;font-size:13px;padding:6px 9px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+button:disabled,input:disabled{opacity:.5;cursor:default}
+</style>
+<main>
+<h1>Upgrade phase 5b: brand kit tests</h1>
+<p>Each channel keeps one look (captions, colours, logo, intro and outro, voice, layout) that the Clip Editor and the Studio use. Mark each Pass or Fail and note what you saw.</p>
+<p>Get it first: <code>cd ~/Desktop/Clipping && git pull</code>, then open <b>Clipping</b> &gt; Edit and post (or <code>python clip_editor.py</code>).</p>
+<div id="bar"><span id="tally"></span><span id="save" role="status">Loading your saved marks…</span></div>
+<div id="list"></div>
+</main>
+<script>
+// Ids are the saved keys: never renumber an existing one.
+const GROUPS=[
+[
+"1. Make a kit",
+"Open Clip Editor with a GTA 6 edit that has a few moments.",
+[
+[
+"1.1",
+"Press Brand kit… beside the channel",
+"A window shows the GTA 6 kit: captions, colours, logo, intro and outro, voice and layout; it says it isn't saved yet"
+],
+[
+"1.2",
+"Change the caption font to Anton, pick a new title bar colour with Pick…",
+"The colour square changes as you pick"
+],
+[
+"1.3",
+"Choose a logo picture, an intro video and an outro video",
+"Their file names show beside Choose…"
+],
+[
+"1.4",
+"Set New moments to Split screen and press Save and use on this edit",
+"The window closes; the button now reads Brand kit ✓; the status line lists what the kit holds"
+],
+[
+"1.5",
+"Look at the cut list and watch My cut",
+"The intro is first and the outro last; captions use the new font; the logo shows; your moments are split screen"
+],
+[
+"1.6",
+"Press Undo once",
+"Everything the kit did comes off in one step"
+]
+]
+],
+[
+"2. Every new edit",
+"",
+[
+[
+"2.1",
+"Make a new edit on the GTA 6 channel and add a moment",
+"It starts in the kit's look, with the intro and outro already round your moment"
+],
+[
+"2.2",
+"Add another moment",
+"It goes before the outro, not after it"
+],
+[
+"2.3",
+"Delete the intro from the cut list, then add a moment",
+"The intro stays deleted"
+],
+[
+"2.4",
+"Move or delete the original logo and sting files, then make a new edit",
+"The kit still works (it keeps its own copies)"
+],
+[
+"2.5",
+"Make a new Sports edit (no Sports kit saved)",
+"It looks exactly as Sports edits did before"
+]
+]
+],
+[
+"3. Take from an edit and the Studio",
+"",
+[
+[
+"3.1",
+"Open an edit whose look you like, Brand kit… then Take from this edit, Save",
+"The kit now matches that edit (fonts, colours, voice, layout)"
+],
+[
+"3.2",
+"Brand kit… then Starting look",
+"The kit is forgotten; the button reads Brand kit… again"
+],
+[
+"3.3",
+"Open Clipping Studio, Make clips, pick GTA 6 in Brand kit at the top",
+"The log says which kit it used; Voice and Caption style change; with a logo, the watermark is switched on"
+],
+[
+"3.4",
+"Export one Short with the kit and time it against a plain export",
+"The intro and outro play; the extra time is roughly their length"
+]
+]
+]
+];
+const list=document.getElementById('list'),save=document.getElementById('save'),tally=document.getElementById('tally');
+const rows={},state={},queue={};
+let db=null;
+const say=(t,err)=>{save.textContent=t;save.className=err?'err':''};
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e};
+for(const [name,about,tests] of GROUPS){
+  list.append(el('h2','',name),el('p','',about));
+  for(const [num,act,exp] of tests){
+    const id='p'+num.replace('.','-');
+    state[id]={status:'',note:''};
+    const box=el('div','t'),body=el('div'),ctl=el('div','ctl');
+    body.append(el('div','',act),el('div','exp','Pass if: '+exp));
+    const p=el('button','p','Pass'),f=el('button','f','Fail'),note=el('input');
+    note.id='note-'+id;note.placeholder='What did you see?';note.setAttribute('aria-label','Note for test '+num);
+    for(const [b,v] of [[p,'pass'],[f,'fail']]){b.type='button';b.disabled=true;b.onclick=()=>{state[id].status=state[id].status===v?'':v;paint(id);write(id)}}
+    note.disabled=true;note.onchange=()=>{state[id].note=note.value;write(id)};
+    ctl.append(p,f,note);box.append(el('b','',num),body,ctl);list.append(box);
+    rows[id]={p,f,note};
+  }
+}
+function paint(id){
+  const r=rows[id],s=state[id];
+  r.p.setAttribute('aria-pressed',s.status==='pass');r.f.setAttribute('aria-pressed',s.status==='fail');
+  if(document.activeElement!==r.note)r.note.value=s.note;
+  const all=Object.values(state),pass=all.filter(x=>x.status==='pass').length,fail=all.filter(x=>x.status==='fail').length;
+  tally.textContent=`${pass} passed · ${fail} failed · ${all.length-pass-fail} to do`;
+}
+function write(id){
+  say('Saving…');
+  const data={status:state[id].status,note:state[id].note,at:Date.now()};
+  queue[id]=(queue[id]||Promise.resolve()).then(()=>db.collection('results').doc(id).set(data))
+    .then(()=>say('Saved'),e=>say('Not saved ('+((e&&e.code)||'unknown')+'). Mark it again, or tell Claude in the terminal.',true));
+}
+Object.keys(rows).forEach(paint);
+(async()=>{
+  const timer=setTimeout(()=>say('Saved marks did not load. Open this page signed in to claude.ai.',true),10000);
+  try{db=await claude.use('db')}catch(e){}
+  if(!db){clearTimeout(timer);say('Marks cannot be saved in this view. Open this page signed in to claude.ai.',true);return}
+  db.collection('results').onSnapshot(snap=>{
+    clearTimeout(timer);
+    snap.docs.forEach(d=>{if(state[d.id]){const v=d.data();state[d.id]={status:v.status||'',note:v.note||''};paint(d.id)}});
+    Object.values(rows).forEach(r=>r.p.disabled=r.f.disabled=r.note.disabled=false);
+    say('Saved');
+  },e=>{clearTimeout(timer);say('Could not load your marks ('+((e&&e.code)||'unknown')+').',true)});
+})();
+</script>

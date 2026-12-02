@@ -33,3 +33,6 @@ assets/reactions/**
 downloader_settings.json
 downloader_settings.json.tmp
 look_settings.json
+brand_kits.json
+brand_kits.json.tmp
+/brand/

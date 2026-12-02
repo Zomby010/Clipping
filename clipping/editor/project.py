@@ -238,6 +238,11 @@ class Project:
         seg = Segment(source_id=source_id, source_in=max(0.0, start), source_out=end)
         if (self.defaults or {}).get("framing") in FRAMING_MODES:
             seg.framing.mode = self.defaults["framing"]
+        lay = (self.defaults or {}).get("layout")        # upgrade phase 5b: the brand kit's layout
+        if isinstance(lay, dict):
+            for key in ("split_share", "face_on_top", "pip_corner", "pip_size"):
+                if key in lay:
+                    setattr(seg.framing, key, lay[key])
         if isinstance((self.defaults or {}).get("look"), dict):   # phase B: "For all moments"
             seg.look = dict(self.defaults["look"])
         if at is None:

@@ -270,6 +270,7 @@ class ReviewPanelsMixin:
         self.commit(f"Used the {self.project.channel} template.")
 
     def apply_template_to_new_edit(self):
+        self.apply_brand_kit_to_new_edit()     # upgrade phase 5b: the channel's brand kit first
         tpl = T.load(self.edits_root, self.project.channel)
         if tpl:
             T.apply(self.project, tpl, new_edit=True)

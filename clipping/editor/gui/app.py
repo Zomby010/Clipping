@@ -42,6 +42,7 @@ from clipping.editor import script as S_script  # phase 3
 from clipping.editor.gui.story_panels import StoryPanelsMixin  # phase 3
 from clipping.editor.gui.frame_strip_panel import FrameStripMixin   # upgrade phase 4
 from clipping.editor.gui.layout_panels import LayoutPanelsMixin     # upgrade phase 5
+from clipping.editor.gui.brand_kit_panel import BrandKitMixin       # upgrade phase 5b
 from clipping.ui import theme
 from clipping.editor.gui.integration_panels import IntegrationPanelsMixin
 from clipping.editor.gui.platform_panels import PlatformPanelsMixin
@@ -91,7 +92,7 @@ ui_font = theme.ui_font   # kept under its old name
 
 
 class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin, MotionPanelsMixin, ExtrasPanelsMixin, TextPanelsMixin, StoryPanelsMixin, ReactionPanelsMixin, SoundPanelsMixin, ReviewPanelsMixin, PlatformPanelsMixin,
-                IntegrationPanelsMixin, FrameStripMixin, LayoutPanelsMixin):
+                IntegrationPanelsMixin, FrameStripMixin, LayoutPanelsMixin, BrandKitMixin):
     APP_NAME = APP_NAME
     COLORS = COLORS
 
@@ -254,6 +255,8 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         ch = ttk.Combobox(top, textvariable=self.channel_var, values=P.CHANNELS, width=9, state="readonly")
         ch.pack(side="left")
         ch.bind("<<ComboboxSelected>>", lambda e: self._channel_changed())
+        self.brand_btn = ttk.Button(top, text="Brand kit…", width=0, command=self.open_brand_kit)  # phase 5b
+        self.brand_btn.pack(side="left", padx=(6, 0))
 
         self.export_btn = ttk.Button(top, text="Export", style="Accent.TButton", command=self.export)
         self.export_btn.pack(side="right")
@@ -620,6 +623,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         """Call after every change: undo point, autosave, redraw."""
         C.refresh(self.project)  # captions follow the cut list
         O.refresh(self.project)  # so do sound effects, reactions, arrows and circles
+        self.keep_stings_in_place()   # upgrade phase 5b: the brand kit's intro first, outro last
         if self.history.record(self.project):
             self.preview_stale = True
             self.save()
@@ -660,6 +664,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
             self.redo_btn.configure(state="normal" if self.history.can_redo() else "disabled")
             self._refresh_framing()
             self._refresh_title_bar()       # upgrade phase 5
+            self._refresh_brand_button()    # upgrade phase 5b
             self._refresh_export()
             self._refresh_captions()
             self._refresh_text_page()

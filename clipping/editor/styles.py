@@ -87,6 +87,15 @@ def caption_style(channel: str, overrides: dict | None = None) -> CaptionStyle:
     for key in ("word_highlight", "all_caps"):
         if key in o:
             changes[key] = bool(o[key])
+    # upgrade phase 5b: the channel's brand kit can change the font and colours
+    if o.get("font") in FONTS:
+        changes["font"] = o["font"]
+    for key in ("colour", "highlight"):
+        value = str(o.get(key) or "").lstrip("#").upper()
+        if len(value) == 6 and all(c in "0123456789ABCDEF" for c in value):
+            changes[key] = value
+    if "highlight" in changes:
+        changes["highlight_cycle"] = ()          # one highlight colour of your own
     return replace(base, **changes)
 
 

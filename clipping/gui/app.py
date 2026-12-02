@@ -25,6 +25,7 @@ import webbrowser
 import tkinter as tk
 from tkinter import messagebox, simpledialog, ttk, filedialog
 
+from clipping import brand_kits as B   # upgrade phase 5b
 from clipping.gui import settings as S
 from clipping.ui import theme
 from clipping.story import MAX_ANGLES as MAX_STORY_ANGLES, parse_angles as S_angles
@@ -287,6 +288,13 @@ class StudioApp:
         self.profile_box.bind("<<ComboboxSelected>>", lambda e: self.load_profile())
         ttk.Button(prof, text="Save as…", command=self.save_profile).pack(side="left", padx=(6, 0))
         ttk.Button(prof, text="Delete", command=self.delete_profile).pack(side="left", padx=(6, 0))
+        # upgrade phase 5b: a channel's brand kit fills the voice, caption style and logo watermark
+        ttk.Label(prof, text="Brand kit:", style="Sub.TLabel").pack(side="left", padx=(16, 6))
+        self.kit_var = tk.StringVar(value=self.data.get("last_kit") or "")
+        self.kit_box = ttk.Combobox(prof, textvariable=self.kit_var, width=8, state="readonly",
+                                    values=list(B.CHANNELS))
+        self.kit_box.pack(side="left")
+        self.kit_box.bind("<<ComboboxSelected>>", lambda e: self.use_brand_kit())
 
         link_head = ttk.Frame(t, style="Page.TFrame")
         link_head.pack(fill="x", pady=(4, 8))
@@ -613,6 +621,22 @@ class StudioApp:
 
     def _has_gemini_key(self) -> bool:
         return not S.is_placeholder(S.read_env().get("GOOGLE_API_KEY", "") or os.environ.get("GOOGLE_API_KEY", ""))
+
+    # ------------------------------------------------------------------ brand kits (upgrade phase 5b)
+    def use_brand_kit(self, channel: str | None = None):
+        """Fill the voice, caption style and logo watermark from a channel's brand kit."""
+        channel = channel or self.kit_var.get()
+        if not channel:
+            return
+        kit = B.get(channel)
+        values = B.studio_values(kit)
+        self.apply_values(values)
+        self.data["last_kit"] = channel
+        self.kit_var.set(channel)
+        saved = "" if B.has_kit(channel) else " (its starting look: save a kit in the Clip Editor)"
+        logo = " and its logo" if values.get("watermark") else ""
+        self._log(f"Using the {channel} brand kit{saved}: voice {values['voiceover_voice']}, "
+                  f"{values['font_style'].capitalize()} captions{logo}.\n")
 
     # ------------------------------------------------------------------ profiles
     def save_profile(self):

@@ -12,6 +12,8 @@ os.environ["OSC_JOB_STORE_PATH"] = str(Path(_test_state.name) / "jobs.json")
 os.environ["OSC_LOG_DIR"] = str(Path(_test_state.name) / "logs")
 # The apps' look (light/dark, channel colour): tests use the plain light look, never your saved one.
 os.environ["CLIPPING_LOOK_FILE"] = str(Path(_test_state.name) / "look_settings.json")
+# Channel brand kits (upgrade phase 5b): never the real brand_kits.json.
+os.environ["CLIPPING_BRAND_KITS"] = str(Path(_test_state.name) / "brand_kits.json")
 
 
 @pytest.fixture(scope="session", autouse=True)
