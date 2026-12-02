@@ -120,6 +120,8 @@ class PlanWindow:
         self.send_btn.pack(side="left", padx=3)
         self.body = ttk.Frame(page, style="Plan.TFrame")
         self.body.pack(fill="both", expand=True, pady=(10, 4))
+        self.suggest_box = ttk.Frame(page, style="Plan.TFrame")      # upgrade phase 10: best times
+        self.suggest_box.pack(fill="x")
         self.status = tk.StringVar()
         ttk.Label(page, textvariable=self.status, style="PlanSub.TLabel", wraplength=1000, justify="left").pack(fill="x")
 
@@ -152,9 +154,31 @@ class PlanWindow:
         else:
             self.day_var.set(pretty_day(self.day.isoformat()))
             self._day()
+        self._suggestions()
         warn = CAL.series_warnings(self.rows)
         if warn:
             self.status.set("⚠ " + "  ⚠ ".join(warn))
+
+    def _suggestions(self):
+        """Slot times that your own posts say could be better. Nothing moves without your Yes."""
+        for w in self.suggest_box.winfo_children():
+            w.destroy()
+        try:
+            from clipping.analytics import youtube as YT
+            found = [x for x in (YT.suggest_slot_move(ch) for ch in SL.channels()) if x]
+        except Exception:  # noqa: BLE001
+            found = []
+        self.suggestions = found
+        for sg in found:
+            row = ttk.Frame(self.suggest_box, style="Plan.TFrame")
+            row.pack(fill="x", pady=2)
+            ttk.Label(row, text="Best time: " + sg["text"], style="PlanSub.TLabel", wraplength=800, justify="left").pack(side="left")
+            ttk.Button(row, text="Yes, move it", width=0, command=lambda sg=sg: self.apply_suggestion(sg)).pack(side="left", padx=6)
+
+    def apply_suggestion(self, sg):
+        from clipping.analytics import youtube as YT
+        YT.apply_suggestion(sg)
+        self.refresh()
 
     # ------------------------------------------------------------------ the day
     def _day(self):

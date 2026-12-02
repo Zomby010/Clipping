@@ -172,7 +172,7 @@ def manifest_row(project, record: dict, rank: int, edit_folder: str | None = Non
     from clipping.editor import platforms
     item = publish.upload_item(project)
     cover = os.path.join(record["folder"], "cover.jpg")
-    return {
+    row = {
         "rank": rank,
         "status": "success",
         "video_path": record["path"],
@@ -190,6 +190,10 @@ def manifest_row(project, record: dict, rank: int, edit_folder: str | None = Non
         "exported_at": record.get("at"),
         "source": "Clip Editor",
     }
+    for key in ("title_options", "cover_options"):       # upgrade phase 10: for the title and cover tests
+        if record.get(key):
+            row[key] = record[key]
+    return row
 
 
 def _same_edit(row: dict, project, edit_folder: str | None) -> bool:

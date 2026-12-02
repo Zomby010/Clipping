@@ -11,6 +11,11 @@ All notable changes to the **OpenSource Clipping** project will be documented in
 ## [Unreleased]
 
 ### Added
+- Upgrade phase 10, **earnings in KSh, best times and title tests** (`clipping/analytics/`):
+  - **Earnings** screen (button on Home): per channel and in total, today, this week and this month in KSh with views and watch time; best 10 by earnings or views; which creators earn most per Short (joined to the Downloader's notes). Fetched from the YouTube Analytics API v2 once a day (when Home opens and the last fetch is over 20 hours old) and kept in `clipping.db`. "Not earning yet" before the Partner Programme. KSh from `open.er-api.com` once a day, with a manual rate in the screen when that fails; the screen says which rate it used.
+  - `generate_youtube_token.py --channel "GTA 6"` makes one token per channel in `.credentials/youtube_token_<channel>.json` with the analytics and earnings scopes (read-only), and `--titles` adds `youtube.force-ssl`. Without options it works as before.
+  - **Best times**: the plan suggests moving a slot toward the hour where that channel's posts get the most first-48-hour views, after 4 weeks of posts; only with your Yes.
+  - **Title and cover tests**: Claude writes 3 titles and the 3 best covers are kept at export; at 24 and 48 hours a Short below the channel's usual views gets the next title (`videos.update`) and cover (`thumbnails.set`; a refused cover only notes it). The first swap per channel asks you; **Swap titles by itself** carries on alone. The winners are summed up on the Earnings screen.
 - Upgrade phase 9b, **series tracker and pinned comments** (`clipping/plan/series.py`, Upload tab of the Clip Editor):
   - An edit can be part of a **series** (name and part; the next number is filled in, kept in `clipping.db` `series_parts`, saved in the edit as `series`). The part feeds the title bar's Part number, the title ("... (Part 3)") and an ending line ("Part 4 tomorrow", written by Claude with a plain fallback, editable) at the end of the description. Exports carry `series` and `series_part` in the upload list.
   - Today's plan keeps parts in order on following days (**Fill the day** only uses a part after the one before it is posted or planned on an earlier day) and warns, in the plan and in the dry run, when a part would post before the one before it.
