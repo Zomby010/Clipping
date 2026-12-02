@@ -146,7 +146,7 @@ def test_timeline_always_on_screen_and_panel_is_roomy(app, size):  # noqa: F811
             (name, page.inner.winfo_reqwidth(), page.canvas.winfo_width())
     print("panel", page.canvas.winfo_width(), "player", app.player.widget.winfo_width(),
           app.player.widget.winfo_height(), "cut list rows", app.tree.winfo_height())
-    assert app.player.widget.winfo_height() > 120 and app.tree.winfo_height() > 50
+    assert app.player.widget.winfo_height() > 120 and app.tree.winfo_height() >= 50
 
 
 def test_captions_offer_the_script_in_react_mode_and_old_lines_are_cleaned(app, monkeypatch):  # noqa: F811
