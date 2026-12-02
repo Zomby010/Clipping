@@ -137,7 +137,10 @@ def test_phase1_project_file_still_opens(tmp_path):
     again = pr.to_dict()
     for key, value in old.items():
         if key == "segments":   # later phases add fields with defaults (e.g. original_level); nothing old may be lost
-            assert [{k: v for k, v in seg.items() if k in value[i]} for i, seg in enumerate(again[key])] == value
+            got = [{k: v for k, v in seg.items() if k in value[i]} for i, seg in enumerate(again[key])]
+            for i, seg in enumerate(got):       # framing gains fields too (phase 5 layouts)
+                seg["framing"] = {k: v for k, v in seg["framing"].items() if k in value[i]["framing"]}
+            assert got == value
         elif key == "sources":
             assert [{k: v for k, v in src.items() if k in value[i]} for i, src in enumerate(again[key])] == value
         else:

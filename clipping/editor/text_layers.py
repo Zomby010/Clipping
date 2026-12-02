@@ -293,7 +293,11 @@ def build_ass(project, w: int, h: int) -> str | None:
     hook = project.hook or {}
     hook_text = split_emoji(hook.get("text", ""))[0]
     events = caption_events(project, st)
-    if hook_text:
+    from clipping.editor import layouts            # upgrade phase 5: the title bar
+    title_line = _title_bar_event(project, w, h)
+    if title_line:
+        events.append(title_line)
+    if hook_text and not layouts.hides_hook(project):
         secs = hook_seconds(hook)
         look = "HookBox" if hook.get("box") else "Hook"
         events.append(
@@ -324,11 +328,37 @@ def build_ass(project, w: int, h: int) -> str | None:
         f"{_style_line('Caption', st, w, h)}\n"
         f"{_style_line('Hook', S.HOOK_STYLE, w, h)}\n"
         f"{_box_style_line(w, h, box_colour(hook))}\n"
-        f"{_style_line('Popup', S.POPUP_STYLE, w, h)}\n\n"
+        f"{_style_line('Popup', S.POPUP_STYLE, w, h)}\n"
+        f"{_title_style_line(project, w, h)}\n\n"
         "[Events]\n"
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
     )
     return header + "\n".join(events) + "\n"
+
+
+def _title_style_line(project, w: int, h: int) -> str:
+    """The title bar's words: the channel's font and colours, sized to the bar."""
+    from clipping.editor import layouts
+    look = layouts.frame_look(project)
+    size = max(8, int(layouts.bar_height(w, h) * 0.55))
+    colour = ass_colour(look["bar_text"])
+    return (f"Style: TitleBar,{look['font']},{size},{colour},{colour},{ass_colour('000000')},"
+            f"{ass_colour('000000', 0x80)},0,0,0,0,100,100,0,0,1,{round(size * 0.04, 2)},0,5,0,0,0,1")
+
+
+def _title_bar_event(project, w: int, h: int) -> str | None:
+    from clipping.editor import layouts
+    box = layouts.bar_box(project, w, h)
+    if not box:
+        return None
+    text = layouts.title_text(project)
+    x, y, bw, bh = box
+    k = 100
+    limit = 22 if h > w else 40          # long words shrink to stay inside the bar
+    if len(text) > limit:
+        k = max(45, int(100 * limit / len(text)))
+    return (f"Dialogue: 0,{ass_time(0)},{ass_time(max(0.1, project.total_length))},TitleBar,,0,0,0,,"
+            f"{{\\an5\\pos({x + bw // 2},{y + bh // 2})\\fscx{k}\\fscy{k}}}{ass_text(text.upper())}")
 
 
 # ---------------------------------------------------------------- emoji
@@ -423,5 +453,7 @@ def prepare(project, w: int, h: int, workdir: str, fonts: dict[str, str] | None 
 
 def fingerprint_data(project) -> dict:
     """What in the project changes the text layers (for the preview cache)."""
+    from clipping.editor import layouts
     return {"captions": project.captions, "hook": project.hook, "overlays": popups(project),
-            "style": project.caption_style, "channel": project.channel}
+            "style": project.caption_style, "channel": project.channel,
+            "frame": layouts.fingerprint_data(project)}

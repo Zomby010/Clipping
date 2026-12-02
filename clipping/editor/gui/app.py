@@ -41,6 +41,7 @@ from clipping.editor import project as P
 from clipping.editor import script as S_script  # phase 3
 from clipping.editor.gui.story_panels import StoryPanelsMixin  # phase 3
 from clipping.editor.gui.frame_strip_panel import FrameStripMixin   # upgrade phase 4
+from clipping.editor.gui.layout_panels import LayoutPanelsMixin     # upgrade phase 5
 from clipping.ui import theme
 from clipping.editor.gui.integration_panels import IntegrationPanelsMixin
 from clipping.editor.gui.platform_panels import PlatformPanelsMixin
@@ -90,7 +91,7 @@ ui_font = theme.ui_font   # kept under its old name
 
 
 class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin, MotionPanelsMixin, ExtrasPanelsMixin, TextPanelsMixin, StoryPanelsMixin, ReactionPanelsMixin, SoundPanelsMixin, ReviewPanelsMixin, PlatformPanelsMixin,
-                IntegrationPanelsMixin, FrameStripMixin):
+                IntegrationPanelsMixin, FrameStripMixin, LayoutPanelsMixin):
     APP_NAME = APP_NAME
     COLORS = COLORS
 
@@ -462,9 +463,13 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         self.fr_mode = tk.StringVar(value="auto")
         for value, text in (("auto", "Follow the people (automatic crop)"),
                             ("crop", "Crop, I choose the position"),
-                            ("fit_blur", "Whole picture, blurred behind")):
-            ttk.Radiobutton(t, text=text, value=value, variable=self.fr_mode, style="Card.TRadiobutton",
-                            command=self._framing_changed).pack(anchor="w", pady=1)
+                            ("fit_blur", "Whole picture, blurred behind"),
+                            ("split", "Split screen: gameplay and face"),
+                            ("pip", "Picture in picture: face in a corner")):
+            self.layout_anchor = ttk.Radiobutton(t, text=text, value=value, variable=self.fr_mode,
+                                                 style="Card.TRadiobutton", command=self._framing_changed)
+            self.layout_anchor.pack(anchor="w", pady=1)
+        self._build_layout_options(t)      # upgrade phase 5: shown for split / pip
         self.fr_pan_x = tk.DoubleVar(value=0.5)
         self.fr_pan_y = tk.DoubleVar(value=0.5)
         self.fr_zoom = tk.DoubleVar(value=1.0)
@@ -490,6 +495,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         self.auto_info = tk.StringVar()
         ttk.Label(t, textvariable=self.auto_info, style="Help.TLabel", wraplength=255, justify="left").pack(anchor="w")
         ttk.Frame(t, style="Card.TFrame", height=8).pack()
+        self._build_title_bar(t)  # upgrade phase 5: title bar and border (whole edit)
         self._build_phase_b(t)   # phase B: freeze frame, transition, colour
         self._build_motion(t)    # phase D: ramp, reverse, flip, turn, steady, keyframes
 
@@ -653,6 +659,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
             self.undo_btn.configure(state="normal" if self.history.can_undo() else "disabled")
             self.redo_btn.configure(state="normal" if self.history.can_redo() else "disabled")
             self._refresh_framing()
+            self._refresh_title_bar()       # upgrade phase 5
             self._refresh_export()
             self._refresh_captions()
             self._refresh_text_page()
@@ -676,6 +683,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
             self.auto_info.set("")
             self.detail_var.set("")
             self._enable_pan(False, False)
+            self._refresh_layout(None)
             return
         seg = self.project.segments[i]
         self.framing_title.set(f"Moment {i + 1}")
@@ -687,6 +695,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         self._refresh_original_level(seg)   # phase 3
         self._refresh_phase_b(seg, i)        # phase B
         self._refresh_motion(seg, i)         # phase D
+        self._refresh_layout(seg)            # upgrade phase 5
         src = self.project.source(seg.source_id)
         self.detail_var.set(f"Moment {i + 1}: {timeline.format_time(seg.source_in, True)} to "
                             f"{timeline.format_time(seg.source_out, True)}, lasts "
@@ -706,7 +715,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
             if abs(src.width / src.height - framing.OUT_W / framing.OUT_H) < 0.01:
                 self.auto_info.set("This video is already 9:16, so these three choices look the same. "
                                    "Zoom in to crop it, then choose the position.")
-        crop = seg.framing.mode == "crop"
+        crop = seg.framing.mode in ("crop", "pip")
         self._enable_pan(crop and can_x, crop and can_y)
 
     def _enable_pan(self, x: bool, y: bool):
@@ -960,12 +969,16 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         if i is None:
             return
         seg = self.project.segments[i]
+        was = seg.framing.mode
         seg.framing.mode = self.fr_mode.get()
+        note = ""
+        if seg.framing.mode in ("split", "pip") and was not in ("split", "pip"):
+            note = self.fill_layout_boxes(seg).strip()       # upgrade phase 5
         seg.framing.pan_x = round(self.fr_pan_x.get(), 3)
         seg.framing.pan_y = round(self.fr_pan_y.get(), 3)
         seg.framing.zoom = round(self.fr_zoom.get(), 2)
         seg.speed = float(self.fr_speed.get().rstrip("x"))
-        self.commit(keep_selection=seg.id)
+        self.commit(note or None, keep_selection=seg.id)
 
     def framing_to_all(self):
         i = self.selected_index()

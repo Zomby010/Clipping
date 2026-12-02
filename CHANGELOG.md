@@ -11,6 +11,10 @@ All notable changes to the **OpenSource Clipping** project will be documented in
 ## [Unreleased]
 
 ### Added
+- Upgrade phase 5a, **layouts, title bar and border** in the Clip Editor (`clipping/editor/layouts.py`, `clipping/editor/gui/layout_panels.py`):
+  - Two new framings per moment: **Split screen** (gameplay box on top, face box below; share of the height and face-on-top can be changed) and **Picture in picture** (face box in a corner, size and corner can be changed, clear of the platform's buttons).
+  - **Set the boxes…** window to drag the gameplay and face boxes on a still; **Find the face** (OpenCV); boxes remembered per creator (from the Downloader's note) in the editor's settings.
+  - **Title bar** for the whole edit (the hook, "Part N" or your own words, top or bottom) and a **channel border**, in each channel's colours. Saved in `project.json` as `frame`; old edits open unchanged.
 - Upgrade phase 4, **frame strip** in the Clip Editor (`clipping/editor/frames_strip.py`, `clipping/editor/gui/frame_strip_panel.py`):
   - Small pictures of the video on screen under the player, every 5 s, 1 s, ½ s or every frame (kept in `~/.cache/clipping/frames/`, the last 40 videos). Click to go there; Left/Right (or , and .) step one frame.
   - **Mark start / Mark end** land on whole frames; the marks show on the strip.
