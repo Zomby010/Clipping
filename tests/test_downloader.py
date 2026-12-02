@@ -342,6 +342,8 @@ def test_clip_editor_opens_a_downloaded_video_as_a_new_edit(tmp_path, monkeypatc
 def window(tmp_path, ydl):
     tk = pytest.importorskip("tkinter")
     from clipping.gui import downloader_app as G
+    import gc
+    gc.collect()   # Tk objects left by earlier tests must be freed here, not in a download thread
     try:
         root = tk.Tk()
     except tk.TclError:
@@ -360,6 +362,8 @@ def window(tmp_path, ydl):
     yield app
     app.dq.shutdown()
     root.destroy()
+    import gc
+    gc.collect()   # free Tk objects here, on the main thread
 
 
 def _pump(app, until, limit=300):

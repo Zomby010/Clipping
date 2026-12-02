@@ -141,8 +141,11 @@ class DownloaderApp(QueuePanelMixin, ListPanelMixin, SourcesTabMixin, SettingsMi
         self._seen_done: set[int] = set()
         self._pending_filter = None
         self._pending_source = None
+        events = self.events   # the queue's threads hold only this, never the window (Tk objects must
+        #                        only be freed on the main thread)
         self.dq = Q.DownloadQueue(self.data, download_fn=download_fn or DL.download,
-                                  on_change=lambda job=None: self._post("queue_changed", job), network_fn=network_fn)
+                                  on_change=lambda job=None: events.put(("queue_changed", (job,))),
+                                  network_fn=network_fn)
         self._seen_done = {j.id for j in self.dq.jobs if j.status == Q.DONE}
 
         root.title(APP_NAME)

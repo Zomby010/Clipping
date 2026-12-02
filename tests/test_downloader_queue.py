@@ -307,6 +307,8 @@ def window(tmp_path):
     tk = pytest.importorskip("tkinter")
     from clipping.gui import downloader_app as G
     import test_downloader as T
+    import gc
+    gc.collect()   # Tk objects left by earlier tests must be freed here, not in a download thread
     try:
         root = tk.Tk()
     except tk.TclError:
@@ -344,6 +346,8 @@ def window(tmp_path):
     yield app
     app.dq.shutdown()
     root.destroy()
+    import gc
+    gc.collect()   # free Tk objects here, on the main thread
 
 
 def pump(app, cond, limit=400):
