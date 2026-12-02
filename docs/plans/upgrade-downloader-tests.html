@@ -1,0 +1,329 @@
+<title>Downloader Phase 1 and 2 Tests</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+/* Layout: one column checklist, sticky tally on top, grouped by phase. Same look as the phase test pages. */
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1d2330;--muted:#5d6779;--line:#dde1e8;--accent:#c2410c;--pass:#18794e;--fail:#c0262d;--on:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10141c;--card:#181e29;--fg:#eef0f5;--muted:#9aa4b6;--line:#2c3445;--accent:#ff8a4c;--pass:#4cc38a;--fail:#ff7b72;--on:#10141c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10141c;--card:#181e29;--fg:#eef0f5;--muted:#9aa4b6;--line:#2c3445;--accent:#ff8a4c;--pass:#4cc38a;--fail:#ff7b72;--on:#10141c;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 Inter,system-ui,sans-serif;padding-block:0 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:760px;margin:0 auto}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;text-wrap:balance}
+h1{font-size:28px;margin:24px 0 4px}
+h2{font-size:18px;margin:28px 0 4px}
+p{margin:4px 0 8px;color:var(--muted)}
+code{overflow-wrap:anywhere;color:var(--fg);font-size:13px}
+#bar{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);border-bottom:1px solid var(--line);padding-block:10px;z-index:2;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;gap:4px 16px}
+#save{color:var(--muted)}#save.err{color:var(--fail)}
+.t{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:8px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 8px}
+.t b{color:var(--accent);font-variant-numeric:tabular-nums}
+.exp{color:var(--muted)}
+.ctl{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+button{font:600 13px Inter,sans-serif;border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:7px;padding:6px 14px;cursor:pointer}
+button.p[aria-pressed="true"]{background:var(--pass);border-color:var(--pass);color:var(--on)}
+button.f[aria-pressed="true"]{background:var(--fail);border-color:var(--fail);color:var(--on)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input{flex:1 1 200px;min-width:0;font:inherit;font-size:13px;padding:6px 9px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+button:disabled,input:disabled{opacity:.5;cursor:default}
+</style>
+<main>
+<h1>Upgrade phases 1 and 2: Downloader tests</h1>
+<p>The Downloader keeps the videos you download, shows a preview card first, and hands videos to Make clips and the Clip Editor. Mark each Pass or Fail and note what you saw.</p>
+<p>Get it first: <code>cd ~/Desktop/Clipping && git pull && bash scripts/install_desktop_app.sh</code>, then open <b>Clipping Downloader</b> (or <code>python clipping_downloader.py</code>).</p>
+<div id="bar"><span id="tally"></span><span id="save" role="status">Loading your saved marks…</span></div>
+<div id="list"></div>
+</main>
+<script>
+// Ids are the saved keys: never renumber an existing one.
+const GROUPS=[
+[
+"1. Preview card",
+"Copy a YouTube video link (any public video, 5 to 15 minutes long).",
+[
+[
+"1.1",
+"Press Paste (or paste into the box and press Enter)",
+"Within a few seconds a card shows the cover, title, creator, length, views and date"
+],
+[
+"1.2",
+"Open the Quality list",
+"Best, 1080p, 720p, 480p and Sound only (MP3, M4A) are listed, each with an 'about … MB' size"
+],
+[
+"1.3",
+"Open Settings, set Data price to your bundle price per GB, Save",
+"The card now shows 'roughly KSh …' beside the size, and each quality shows a KSh amount"
+],
+[
+"1.4",
+"Type 'hello' in the link box and press Look up",
+"A red line says it doesn't look like a link"
+],
+[
+"1.5",
+"Paste a YouTube playlist link",
+"The card says it is a list of N videos and that lists come in the next update; Download is greyed out"
+]
+]
+],
+[
+"2. Download",
+"Paste the video link from 1.1 again.",
+[
+[
+"2.1",
+"Keep 720p, tick Subtitles (if offered), press Download and time it",
+"The Queue tab and the line under the link box show %, speed and time left; when done the status line says Saved and the video is in the Downloaded tab. Write the time in the note"
+],
+[
+"2.2",
+"Press Show in folder",
+"Your files app opens ~/Videos/Clipping Downloads/YouTube/<creator>/ with the .mp4, a .jpg cover, a .srt (if ticked) and a .clipping.json"
+],
+[
+"2.3",
+"Double-click the video in the list (or Play)",
+"It plays in your video player with sound"
+],
+[
+"2.4",
+"Paste the same link again",
+"An orange line says 'Already downloaded on …'; pressing Download asks before making another copy"
+],
+[
+"2.5",
+"Start a download of a long video, press Stop, then Download again",
+"Stop says it stopped; the second Download carries on rather than starting from zero"
+],
+[
+"2.6",
+"Pick Sound only (MP3) for any video and download",
+"An .mp3 is saved in the same creator folder"
+],
+[
+"2.7",
+"Settings: Speed limit 500K, then download a video",
+"The speed shown stays near 0.5 MB/s"
+]
+]
+],
+[
+"3. Other sites",
+"One public link per site if you have them.",
+[
+[
+"3.1",
+"A TikTok video",
+"Downloads; the video has no TikTok watermark"
+],
+[
+"3.2",
+"A Facebook Reel or public video",
+"Downloads"
+],
+[
+"3.3",
+"An Instagram Reel, first with Settings sign-in empty, then with Firefox picked (logged in to Instagram in Firefox)",
+"Without sign-in it may say Instagram wants you signed in; with Firefox it downloads"
+],
+[
+"3.4",
+"An X (Twitter) post with a video, with Firefox picked",
+"Downloads"
+],
+[
+"3.5",
+"Reddit, Twitch clip, Kick clip, Vimeo, Dailymotion, Snapchat Spotlight (any you have)",
+"Each downloads, or gives a plain-words reason. Note which ones failed"
+],
+[
+"3.6",
+"Put one link per site in a text file and run: python scripts/check_sites.py links.txt",
+"A table shows OK or FAILED for each site; paste it in the note"
+]
+]
+],
+[
+"4. Hand-off",
+"Select a downloaded video in the list.",
+[
+[
+"4.1",
+"Press Make clips",
+"Clipping Studio opens with the video's path in the link box; press Start and it says 'Using a video already on this computer' instead of downloading"
+],
+[
+"4.2",
+"In Clipping Studio, press From my downloads… and pick two videos",
+"Both paths are added, one per line"
+],
+[
+"4.3",
+"Back in the Downloader, press Open in Clip Editor",
+"Clip Editor opens a new edit holding that video"
+],
+[
+"4.4",
+"Turn on 'Delete the downloaded video afterwards' in Clipping Studio and run a downloaded video",
+"Clips are made and your copy in Clipping Downloads is still there"
+]
+]
+],
+[
+"6. Lists, channels and Sources (phase 2)",
+"Use a GTA or football creator's channel link, e.g. https://www.youtube.com/@name/videos.",
+[
+[
+"6.1",
+"Paste the channel link and press Look up",
+"The Download tab shows the channel's name, filter boxes and an empty list"
+],
+[
+"6.2",
+"Type 7 in Last … days and 1M in Over … views, press Find",
+"After a short wait only videos from the last 7 days with over 1M views are listed, all ticked. Note how long Find took"
+],
+[
+"6.3",
+"Untick one by clicking its [x], press Download ticked",
+"The others go to the Queue tab and download one by one"
+],
+[
+"6.4",
+"Press Save as Source…, name it, then open the Sources tab",
+"It is listed with its filter"
+],
+[
+"6.5",
+"Select it and press Check for new videos",
+"It finds only videos you have not downloaded yet, and Last checked shows the time"
+]
+]
+],
+[
+"7. Queue (phase 2)",
+"",
+[
+[
+"7.1",
+"Many links…: paste 3 links (one per line), Add to queue",
+"All 3 appear in the Queue tab; the tab says Queue (3)"
+],
+[
+"7.2",
+"Settings: Downloads at a time 2",
+"Two download at once"
+],
+[
+"7.3",
+"Close the Downloader while one downloads, say Yes, and open it again",
+"The queue is still there and the video carries on"
+],
+[
+"7.4",
+"Turn Wi-Fi off mid-download, then on again",
+"The video waits ('No internet: trying again in a minute') and carries on by itself"
+],
+[
+"7.5",
+"Tick Only on Wi-Fi, then connect through your phone's hotspot",
+"The queue holds and says it is waiting for Wi-Fi (if Ubuntu marks the hotspot as metered)"
+],
+[
+"7.6",
+"Up and Down on a waiting video, then Remove, then Clear finished",
+"The order changes, the video goes, finished ones go"
+]
+]
+],
+[
+"8. Sign-in and yt-dlp (phase 2)",
+"",
+[
+[
+"8.1",
+"Settings: pick firefox, press Check where I'm logged in",
+"It lists the sites you are logged in to in Firefox"
+],
+[
+"8.2",
+"Settings: Check now under yt-dlp",
+"It says yt-dlp is the newest, or that it updated"
+],
+[
+"8.3",
+"If it updated: Go back",
+"It says it went back to the earlier version"
+]
+]
+],
+[
+"5. Nothing broke",
+"Your usual apps.",
+[
+[
+"5.1",
+"Paste a normal YouTube link in Clipping Studio and press Start",
+"It downloads into outputs/ and makes clips as before"
+],
+[
+"5.2",
+"Open an old edit in Clip Editor and export it",
+"It exports as before"
+],
+[
+"5.3",
+"Look at the Desktop",
+"A Clipping Downloader icon sits next to Clipping Studio and Clip Editor, and all three open"
+]
+]
+]
+];
+
+const list=document.getElementById('list'),save=document.getElementById('save'),tally=document.getElementById('tally');
+const rows={},state={},queue={};
+let db=null;
+const say=(t,err)=>{save.textContent=t;save.className=err?'err':''};
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e};
+for(const [name,about,tests] of GROUPS){
+  list.append(el('h2','',name),el('p','',about));
+  for(const [num,act,exp] of tests){
+    const id='p'+num.replace('.','-');
+    state[id]={status:'',note:''};
+    const box=el('div','t'),body=el('div'),ctl=el('div','ctl');
+    body.append(el('div','',act),el('div','exp','Pass if: '+exp));
+    const p=el('button','p','Pass'),f=el('button','f','Fail'),note=el('input');
+    note.id='note-'+id;note.placeholder='What did you see?';note.setAttribute('aria-label','Note for test '+num);
+    for(const [b,v] of [[p,'pass'],[f,'fail']]){b.type='button';b.disabled=true;b.onclick=()=>{state[id].status=state[id].status===v?'':v;paint(id);write(id)}}
+    note.disabled=true;note.onchange=()=>{state[id].note=note.value;write(id)};
+    ctl.append(p,f,note);box.append(el('b','',num),body,ctl);list.append(box);
+    rows[id]={p,f,note};
+  }
+}
+function paint(id){
+  const r=rows[id],s=state[id];
+  r.p.setAttribute('aria-pressed',s.status==='pass');r.f.setAttribute('aria-pressed',s.status==='fail');
+  if(document.activeElement!==r.note)r.note.value=s.note;
+  const all=Object.values(state),pass=all.filter(x=>x.status==='pass').length,fail=all.filter(x=>x.status==='fail').length;
+  tally.textContent=`${pass} passed · ${fail} failed · ${all.length-pass-fail} to do`;
+}
+function write(id){
+  say('Saving…');
+  const data={status:state[id].status,note:state[id].note,at:Date.now()};
+  queue[id]=(queue[id]||Promise.resolve()).then(()=>db.collection('results').doc(id).set(data))
+    .then(()=>say('Saved'),e=>say('Not saved ('+((e&&e.code)||'unknown')+'). Mark it again, or tell Claude in the terminal.',true));
+}
+Object.keys(rows).forEach(paint);
+(async()=>{
+  const timer=setTimeout(()=>say('Saved marks did not load. Open this page signed in to claude.ai.',true),10000);
+  try{db=await claude.use('db')}catch(e){}
+  if(!db){clearTimeout(timer);say('Marks cannot be saved in this view. Open this page signed in to claude.ai.',true);return}
+  db.collection('results').onSnapshot(snap=>{
+    clearTimeout(timer);
+    snap.docs.forEach(d=>{if(state[d.id]){const v=d.data();state[d.id]={status:v.status||'',note:v.note||''};paint(d.id)}});
+    Object.values(rows).forEach(r=>r.p.disabled=r.f.disabled=r.note.disabled=false);
+    say('Saved');
+  },e=>{clearTimeout(timer);say('Could not load your marks ('+((e&&e.code)||'unknown')+').',true)});
+})();
+</script>

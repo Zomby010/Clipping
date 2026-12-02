@@ -298,8 +298,12 @@ class StudioApp:
         ttk.Button(prof, text="Save as…", command=self.save_profile).pack(side="left", padx=(6, 0))
         ttk.Button(prof, text="Delete", command=self.delete_profile).pack(side="left", padx=(6, 0))
 
-        ttk.Label(t, text="Paste video links (one per line). In story angles, 'V2 11:40' means 11:40 in the second link.",
-                  style="Sub.TLabel").pack(anchor="w", pady=(4, 8))
+        link_head = ttk.Frame(t, style="Page.TFrame")
+        link_head.pack(fill="x", pady=(4, 8))
+        ttk.Label(link_head, text="Paste video links or pick downloaded videos (one per line). "
+                                  "In story angles, 'V2 11:40' means 11:40 in the second link.",
+                  style="Sub.TLabel").pack(side="left", anchor="w")
+        ttk.Button(link_head, text="From my downloads…", command=self.pick_downloads).pack(side="right")
 
         links_card = ttk.Frame(t, style="Card.TFrame", padding=10)
         links_card.pack(fill="x")
@@ -651,11 +655,33 @@ class StudioApp:
             self.profile_box.configure(values=sorted(self.data["profiles"]))
             self.save()
 
+    def add_videos(self, paths: list[str]):
+        """Put videos already on this computer (e.g. from the Downloader) in the link box."""
+        have = S.split_links(self.links.get("1.0", "end"))
+        new = [os.path.abspath(os.path.expanduser(p)) for p in paths if p]
+        new = [p for p in new if p not in have]
+        if not new:
+            return
+        text = self.links.get("1.0", "end").rstrip("\n")
+        self.links.delete("1.0", "end")
+        self.links.insert("1.0", "\n".join(([text] if text.strip() else []) + new))
+        self.tabs.select(self.tab_make)
+        self._set_status(f"Added {len(new)} downloaded video(s). Pick your choices and press Start.", COLORS["text"])
+
+    def pick_downloads(self):
+        from clipping.downloader import settings as DS
+        start = DS.root_folder(DS.load())
+        files = filedialog.askopenfilenames(
+            title="Pick downloaded videos", initialdir=start if os.path.isdir(start) else os.path.expanduser("~"),
+            filetypes=[("Videos", "*.mp4 *.mkv *.webm *.mov *.m4v"), ("All files", "*")])
+        if files:
+            self.add_videos(list(files))
+
     # ------------------------------------------------------------------ running
     def start(self):
         if self.proc and self.proc.poll() is None:
             return
-        urls = self.links.get("1.0", "end").split()
+        urls = S.split_links(self.links.get("1.0", "end"))
         values = self.current_values()
         try:
             cmd = S.build_command(self.fields, values, urls)
@@ -832,7 +858,11 @@ class StudioApp:
         self.root.destroy()
 
 
-def main():
+def main(argv=None):
+    import argparse
+    parser = argparse.ArgumentParser(prog="clipping_studio.py", description=APP_NAME)
+    parser.add_argument("--add", nargs="+", metavar="VIDEO", help="videos on this computer to put in the link box")
+    args = parser.parse_args(argv)
     os.chdir(S.REPO_DIR)
     root = tk.Tk(className="ClippingStudio")
     icon = os.path.join(S.REPO_DIR, "assets", "app", "icon.png")
@@ -841,7 +871,9 @@ def main():
             root.iconphoto(True, tk.PhotoImage(file=icon))
         except tk.TclError:
             pass
-    StudioApp(root)
+    app = StudioApp(root)
+    if args.add:
+        root.after(200, lambda: app.add_videos(args.add))
     root.mainloop()
 
 

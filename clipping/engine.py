@@ -194,6 +194,50 @@ def scrub_source_names(clips: list[dict], creators: list[str]) -> int:
     return removed
 
 
+def local_video(url) -> str | None:
+    """The path, if this "link" is a video already on this computer (e.g. from the Downloader)."""
+    if not isinstance(url, str):
+        return None
+    text = url.strip()
+    if text.startswith("file://"):
+        from urllib.parse import unquote, urlparse
+        text = unquote(urlparse(text).path)
+    text = os.path.expanduser(text)
+    if text and not re.match(r"^[a-z][a-z0-9+.-]*://", text, re.I) and os.path.isfile(text):
+        return os.path.abspath(text)
+    return None
+
+
+def _use_local_video(path: str, output_path: str) -> None:
+    """Put a video you already have where a download would go, without copying it twice.
+    Your own file is never moved or changed."""
+    import shutil
+    print(f"[1/3] Using a video already on this computer: {path}", flush=True)
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+    try:
+        if os.path.samefile(path, output_path):
+            return
+    except OSError:
+        pass
+    if os.path.lexists(output_path):
+        os.remove(output_path)
+    try:
+        os.link(path, output_path)          # same disk: instant, no extra space
+    except OSError:
+        shutil.copy2(path, output_path)
+    # Who made it, from the Downloader's notes, so the AI never claims it as ours.
+    try:
+        with open(os.path.splitext(path)[0] + ".clipping.json", encoding="utf-8") as f:
+            notes = json.load(f)
+        creators = notes.get("creators") or []
+        _save_source_info(output_path, {"channel": creators[0] if creators else None,
+                                        "uploader": creators[1] if len(creators) > 1 else None,
+                                        "title": notes.get("title") or ""})
+    except (OSError, ValueError, AttributeError):
+        pass
+    print("      ✅ Ready (no download needed).", flush=True)
+
+
 def download_video(
     url: str,
     output_path: str,
@@ -211,6 +255,11 @@ def download_video(
         One of ``"youtube"`` (default), ``"tiktok"``, ``"instagram"``,
         or ``"gdrive"``.
     """
+    local = local_video(url)
+    if local:
+        _use_local_video(local, output_path)
+        return
+
     platform_label = _PLATFORM_LABELS.get(source_platform, source_platform)
     uses_youtube_format = source_platform == "youtube"
 

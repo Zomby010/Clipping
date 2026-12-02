@@ -189,6 +189,25 @@ The app starts with laptop-friendly choices: speech recognition on the CPU (`sma
 - Paste two or more links and tick **Join links into one story** (`--join`) to cut clips from all of them. Write `V2 11:40` in a story angle for 11:40 in the second link; times after it stay in that video until the next `V` mark.
 - **Follow my story times** (`--storyline-cuts`) lets one clip jump between moments, in the order your angle tells them. One angle per clip.
 
+## ⬇️ Clipping Downloader (desktop app)
+
+Download videos and **keep** them, from YouTube (videos, Shorts), TikTok, Instagram, Facebook, X, Snapchat Spotlight, Reddit, Twitch, Kick, Vimeo, Dailymotion and any other site yt-dlp knows.
+
+```bash
+python clipping_downloader.py            # or the "Clipping Downloader" icon (bash scripts/install_desktop_app.sh)
+```
+
+1. Paste a link and press **Look up**. A card shows the cover, title, length, views and the size of each quality. Set your data price (KSh per GB) in **Settings** to see what each download costs.
+2. Pick the quality (720p is plenty for Shorts), subtitles and **No watermark**, then **Download**. **Stop** keeps what was downloaded, so the next Download carries on.
+3. Files go to `~/Videos/Clipping Downloads/<site>/<creator>/` (change it in Settings). The same video is never downloaded twice without asking.
+4. Downloads go into the **Queue** tab: Pause, Carry on, Retry, Stop, reorder, a speed limit and **Only on Wi-Fi**. Closing the Downloader keeps the queue; it carries on next time.
+5. Paste a **playlist or channel** link to list its newest videos, filter them (last 7 days, over 1M views, length, title words, newest 10), tick the ones you want and press **Download ticked**. **Save as Source…** keeps the channel and filter in the **Sources** tab, so **Check for new videos** finds only what is new. **Many links…** takes a whole list at once.
+6. In the **Downloaded** tab, select a video and press **Make clips** (Clipping Studio, no second download) or **Open in Clip Editor**.
+
+yt-dlp is checked for updates once a day; Settings has **Check now** and **Go back** if a new version is worse.
+
+Instagram and X need you signed in: in Settings, pick the browser where you are logged in (Firefox works best on Ubuntu) and press **Check where I'm logged in**. Your cookies stay on your computer. To see which sites work for you, put one link per line in a file and run `python scripts/check_sites.py links.txt`.
+
 ## ✂️ Clip Editor (desktop app)
 
 A simple editor for making your own cuts: pick any moments from full videos, join them in any order, frame them for 9:16 and export one video for YouTube Shorts, TikTok, Instagram Reels and Facebook Reels. It runs on a laptop CPU: you edit on a small preview copy, and the full-size video is only made when you press **Export**.

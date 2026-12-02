@@ -11,6 +11,23 @@ All notable changes to the **OpenSource Clipping** project will be documented in
 ## [Unreleased]
 
 ### Added
+- Upgrade phase 2, **Downloader queue, lists and sign-in**:
+  - **Queue** tab (`download_queue.py`): many videos, one or two at a time, Pause, Carry on (yt-dlp continues the `.part` file), Stop, Retry, Up/Down, Remove, Clear finished, Pause all, speed limit; kept in the history database, so it is still there (and carries on) after the Downloader is closed. With no internet it waits and tries again every minute.
+  - **Only on Wi-Fi** (`network.py`): the queue holds on mobile data or a Wi-Fi NetworkManager marks as metered (a phone hotspot).
+  - **Many links…** (and pasting several lines) adds each link to the queue.
+  - **Playlists and channels** (`lists.py`): the newest 200 videos (a YouTube channel's Videos and Shorts tabs too), filtered by last N days, over N views (1M, 500K), length, title words and newest N, skipping videos already downloaded; a missing date or view count is read from the video's page only when the filter needs it. Tick and untick, then **Download ticked**.
+  - **Sources** tab: save a channel or playlist with its filter, and **Check for new videos** any day.
+  - **Sign-in check** (`signin.py`): which sites you look logged in to in the browser you picked (no site is visited); Snap Chromium and Brave profiles are found.
+  - **yt-dlp updates** (`updater.py`): checked once a day, installed into the app's Python, with **Go back** to the version before, and **Update yt-dlp and retry** on a failure that looks like the site changed.
+- Upgrade phase 1, **Downloader** (`clipping_downloader.py`, `clipping/downloader/`, `clipping/gui/downloader_app.py`):
+  - Keeps the videos you download in your own folder, `~/Videos/Clipping Downloads/<site>/<creator>/<date> - <title>.mp4`, with a `.jpg` cover, optional `.srt` subtitles and a `.clipping.json` note (link, creator, date, quality).
+  - **Preview card** before downloading: cover, title, creator, length, views, date, whether the site needs you signed in, and the size of each choice (best, 1080p, 720p, 480p, MP3, M4A), with the cost in KSh at your data price (`formats.estimate`, `formats.cost_ksh`).
+  - Subtitles in the languages you pick, **no watermark** where the site offers it (TikTok), AV1 avoided when another codec is offered, speed limit, Stop and carry on later, sign-in cookies from your browser.
+  - **History** in `~/.local/share/clipping/clipping.db` (`history.py`): the same video is never downloaded twice without asking; your `youtube_tracker` list is imported once.
+  - **Make clips**, **Open in Clip Editor**, **Play** and **Show in folder** for every downloaded video.
+  - `scripts/check_sites.py` checks which sites work on your computer; the installer adds a Clipping Downloader icon.
+- Clipping Studio takes **videos already on your computer** as well as links (`engine.local_video`): the link box keeps file paths with spaces (`settings.split_links`), **From my downloads…** adds them, and `clipping_studio.py --add VIDEO` opens with them. Your file is linked or copied into `outputs/`, never moved, and the creator names from the Downloader's note are kept out of tags.
+- Clip Editor: `clip_editor.py --video VIDEO` starts a new edit with that video (`open_video_as_new_edit`).
 - Clip Editor phase E, **extras**:
   - **Shapes** 1:1, 4:5 and 16:9 as well as 9:16 (`Project.shape`), with **Export in several shapes**. Text keeps the same size for tall videos and scales by area for the others (`styles.text_scale`).
   - **Stickers** from `assets/stickers/` (18 starter stickers made by `scripts/make_stickers.py`) and your own; anchored to their moment and placed with Place on video.

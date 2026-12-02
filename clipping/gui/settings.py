@@ -314,6 +314,23 @@ class SettingError(ValueError):
     """A setting holds something main.py would reject."""
 
 
+def split_links(text: str) -> list[str]:
+    """Links and video files from the link box. A line that is a file on this computer is
+    kept whole (its folder may have spaces, e.g. "Clipping Downloads"); other lines may
+    hold several links separated by spaces, as before."""
+    out: list[str] = []
+    for line in str(text or "").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        path = os.path.expanduser(line[7:] if line.startswith("file://") else line)
+        if os.path.isfile(path):
+            out.append(os.path.abspath(path))
+        else:
+            out.extend(line.split())
+    return out
+
+
 def build_command(fields: list[Field], values: dict, urls: list[str], python: str | None = None) -> list[str]:
     """The exact command the app runs. Only settings that differ from main.py's defaults are passed."""
     urls = [u.strip() for u in urls if u and u.strip()]
