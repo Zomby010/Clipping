@@ -516,11 +516,41 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         row.pack(anchor="w", pady=(8, 8))
         ttk.Button(row, text="Open Ready to post", width=0, command=lambda: self.open_folder(self.ready_root)).pack(anchor="w", pady=1)
         ttk.Button(row, text="Change…", width=0, command=self.change_ready_root).pack(anchor="w", pady=1)
+        # upgrade phase 6: export while you sleep
+        later = ttk.Frame(t, style="Card.TFrame")
+        later.pack(anchor="w", pady=(0, 6))
+        ttk.Button(later, text="Export tonight", width=0, command=self.export_tonight).pack(side="left")
+        ttk.Button(later, text="Jobs…", width=0, command=self.open_jobs).pack(side="left", padx=(6, 0))
         ttk.Label(t, text="Last exports", style="Card.TLabel").pack(anchor="w", pady=(6, 2))
         self.exports_var = tk.StringVar()
         ttk.Label(t, textvariable=self.exports_var, style="Help.TLabel", wraplength=255, justify="left").pack(anchor="w")
         self._build_upload_section(page)
         self._build_platform_section(page)
+
+    # ============================================================ upgrade phase 6: jobs
+    def export_tonight(self):
+        """Put this edit's export on tonight's job list (the edit is saved first)."""
+        if not self.project.segments:
+            messagebox.showinfo(APP_NAME, "Add some moments to the cut list first.")
+            return
+        problems = self.project.problems()
+        if problems:
+            messagebox.showerror(APP_NAME, "\n".join(problems[:5]))
+            return
+        self.save()
+        from clipping.gui import jobs_window as JW
+        from clipping.jobs import tonight
+        JW.export_tonight(self.project.folder, self.ready_root, self.project.title)
+        s = tonight.load()
+        import datetime as _dt
+        armed = tonight.armed(_dt.datetime.now(), s)
+        self.status(f"Added to tonight's jobs: export '{self.project.title}'. "
+                    + ("Work tonight is on." if armed else "Press Jobs… then Work tonight to start them."))
+
+    def open_jobs(self):
+        from clipping.gui import jobs_window as JW
+        self.jobs_window = JW.JobsWindow(self.root, self.base_font)
+        return self.jobs_window
 
     def _bind_keys(self):
         r = self.root

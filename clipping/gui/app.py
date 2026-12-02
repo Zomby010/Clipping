@@ -402,6 +402,9 @@ class StudioApp:
         self.start_btn.pack(side="left")
         self.stop_btn = ttk.Button(actions, text="■  Stop", command=self.stop, state="disabled")
         self.stop_btn.pack(side="left", padx=8)
+        # upgrade phase 6: the same run as a job, tonight or now
+        ttk.Button(actions, text="Do it tonight", command=self.start_tonight).pack(side="left")
+        ttk.Button(actions, text="Jobs…", command=self.open_jobs).pack(side="left", padx=(6, 0))
         ttk.Button(actions, text="Open My Clips",
                    command=lambda: self.open_folder(S.library_dir(self.current_values()))).pack(side="right")
         ttk.Button(actions, text="Reaction clips folder",
@@ -621,6 +624,30 @@ class StudioApp:
 
     def _has_gemini_key(self) -> bool:
         return not S.is_placeholder(S.read_env().get("GOOGLE_API_KEY", "") or os.environ.get("GOOGLE_API_KEY", ""))
+
+    # ------------------------------------------------------------------ jobs (upgrade phase 6)
+    def start_tonight(self):
+        """Add this run (these links or videos, these settings) to tonight's jobs."""
+        urls = S.split_links(self.links.get("1.0", "end"))
+        if not urls:
+            messagebox.showinfo(APP_NAME, "Paste a link or pick a downloaded video first.")
+            return
+        values = self.current_values()
+        try:
+            cmd = S.build_command(self.fields, values, urls)
+        except S.SettingError as e:
+            messagebox.showwarning(APP_NAME, str(e))
+            return
+        from clipping.gui import jobs_window as JW
+        job = JW.studio_tonight(cmd, urls)
+        self.save()
+        self._log(f"Added to tonight's jobs: {job.title}. Open Jobs… and press Work tonight to start them.\n")
+        return job
+
+    def open_jobs(self):
+        from clipping.gui import jobs_window as JW
+        self.jobs_window = JW.JobsWindow(self.root, self.base_font)
+        return self.jobs_window
 
     # ------------------------------------------------------------------ brand kits (upgrade phase 5b)
     def use_brand_kit(self, channel: str | None = None):

@@ -58,7 +58,16 @@ def _editor_folders() -> dict:
 def summary(folders: dict | None = None, recent_limit: int = 5) -> dict:
     """Counts for the "Waiting for you" panel and the latest downloads. Never raises:
     a part that can't be read shows as 0 / empty."""
-    out = {"queue_waiting": 0, "queue_failed": 0, "edits_today": 0, "ready_waiting": 0, "recent": []}
+    out = {"queue_waiting": 0, "queue_failed": 0, "edits_today": 0, "ready_waiting": 0, "recent": [],
+           "jobs_now": 0, "jobs_tonight": 0, "jobs_running": 0, "report": None}
+    try:                                       # upgrade phase 6: the job list and the morning report
+        from clipping.jobs import store as JS, tonight as JT
+        c = JS.counts()
+        out.update(jobs_now=c["now"], jobs_tonight=c["tonight"], jobs_running=c["running"])
+        rep = JT.latest_report()
+        out["report"] = JT.summary_line(rep[1]) if rep else None
+    except Exception:
+        pass
     try:
         from clipping.downloader import history as H
         conn = H.connect()
@@ -193,8 +202,10 @@ class HomeApp:
         ttk.Checkbutton(look, text="Dark look", variable=self.dark_var, style="Page.TCheckbutton",
                         command=lambda: self.set_look(mode="dark" if self.dark_var.get() else "light")
                         ).grid(row=0, column=2, sticky="w", padx=(14, 0))
+        ttk.Button(look, text="Jobs…", width=0, command=self.open_jobs).grid(row=0, column=3, sticky="w",
+                                                                            padx=(14, 0))   # upgrade phase 6
         self.look_note = tk.StringVar()
-        ttk.Label(look, textvariable=self.look_note, style="Sub.TLabel").grid(row=1, column=0, columnspan=3,
+        ttk.Label(look, textvariable=self.look_note, style="Sub.TLabel").grid(row=1, column=0, columnspan=4,
                                                                               sticky="e", pady=(4, 0))
 
         tiles = ttk.Frame(page, style="Page.TFrame")
@@ -243,6 +254,11 @@ class HomeApp:
             if not isinstance(w, ttk.Button):
                 w.bind("<Button-1>", lambda e: self.launch(script))
 
+    def open_jobs(self):
+        from clipping.gui import jobs_window as JW
+        self.jobs_window = JW.JobsWindow(self.root, self.base_font)
+        return self.jobs_window
+
     def _hello(self) -> str:
         now = self.now_fn()
         return f"{greeting(now)}. {now.strftime('%A %d %B')}. What are we making today?"
@@ -288,6 +304,19 @@ class HomeApp:
             child.destroy()
         d = self.data
         self.waiting_lines = []
+        if d.get("report"):                        # upgrade phase 6: what the night did
+            self._row(box, "☾", d["report"], "See the report", lambda: self.open_jobs().show_report())
+            self.waiting_lines.append(d["report"])
+        jobs = d.get("jobs_now", 0) + d.get("jobs_tonight", 0) + d.get("jobs_running", 0)
+        if jobs:
+            parts = [f"{d['jobs_running']} running"] if d.get("jobs_running") else []
+            if d.get("jobs_now"):
+                parts.append(f"{d['jobs_now']} waiting")
+            if d.get("jobs_tonight"):
+                parts.append(f"{d['jobs_tonight']} for tonight")
+            text = plural(jobs, "job") + ": " + ", ".join(parts)
+            self._row(box, jobs, text, "Open Jobs", self.open_jobs)
+            self.waiting_lines.append(text)
         if d["queue_waiting"] or d["queue_failed"]:
             text = plural(d["queue_waiting"], "download") + " in the queue"
             if d["queue_failed"]:

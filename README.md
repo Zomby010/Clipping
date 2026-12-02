@@ -177,7 +177,7 @@ bash scripts/install_desktop_app.sh         # adds "Clipping Studio" to the app 
 python clipping_studio.py                   # or start it from a terminal
 ```
 
-- **Make clips**: paste links (one per line), pick the number of clips, clip length (15 to 60 s presets), shape, voice, voice-over style, caption style and reactions, then press **Start**. Progress shows live; **Stop** ends a run. Buttons open My Clips, the reaction folders and the music folders.
+- **Make clips**: paste links (one per line), pick the number of clips, clip length (15 to 60 s presets), shape, voice, voice-over style, caption style and reactions, then press **Start**. Progress shows live; **Stop** ends a run. **Do it tonight** puts the run on tonight's job list instead, and **Jobs…** opens the list. Buttons open My Clips, the reaction folders and the music folders.
 - **All settings**: every option `main.py` has (100+), in plain-English sections with a search box, the help text and the flag name, and a reset button on each line. New command-line options appear here by themselves.
 - **API keys**: Gemini, Pexels, Hugging Face and NVIDIA keys, saved to `.env`.
 - **Profiles**: save a whole set of choices under a name (for example one per channel) and switch with one click. Your settings live in `studio_settings.json`.
@@ -198,7 +198,20 @@ python clipping_home.py                  # or the "Clipping" icon on the Desktop
 - Three big tiles: **Download** (the Downloader), **Make clips** (Clipping Studio) and **Edit and post** (Clip Editor).
 - **Waiting for you** counts downloads in the queue (and failed ones), edits you made today and exported videos not posted yet, each with a button to deal with it.
 - **Latest downloads** sends a video straight to **Make clips** or **Edit**.
+- **Jobs…** opens the job list and Work tonight; **Waiting for you** also shows the jobs waiting and the morning report.
 - **Channel colour** (Kids, Sports, GTA 6 or all channels) and **Dark look** change every app. Windows that are open change the next time you open them. The choice is kept in `look_settings.json`.
+
+## 🌙 Jobs, Work tonight and the watch folder
+
+Long jobs (making clips, exports, downloads) can wait for the night, when the laptop is free and data may be cheaper. Press **Jobs…** on Home, in the Studio (next to Stop) or in the Clip Editor (Export tab).
+
+- **Do it tonight** (Studio) and **Export tonight** (Clip Editor) put the job on the list instead of starting it. **Run now** in the Jobs window starts any job straight away.
+- The Jobs window lists every job with how it's going: **Run now**, **Do it tonight**, **Up**, **Down**, **Stop**, **Try again**, **Remove** and **Show log** (each job keeps its own log in `job logs/`).
+- **Work tonight**: set the night (23:00 to 07:00 by default, the laptop's clock) and press **Work tonight**. The job worker starts in the background, waits for the night, does tonight's jobs one after another and stops starting new ones when the night ends. You can close the apps; it carries on. **Keep the laptop awake** stops it sleeping while jobs run (`systemd-inhibit`), **Low priority** runs the jobs gently (nice, idle disk) so the laptop stays usable.
+- **Watch folder**: tick **Make clips from every video I put in this folder** (default `~/Videos/Clipping Watch`). Each video becomes a Make clips job once it has finished copying, tonight or straight away, with the Studio settings or a saved profile. A video is only taken once.
+- **The morning report**: after a night's work, Home and the Jobs window say what happened ("While you slept: 2 clip runs, 1 export done, 1 failed."); **See the report** lists each job, its message and where the video went.
+
+From a terminal, `python -m clipping.jobs.worker` does the jobs on the list now. Jobs live in `clipping.db`, the night's settings in `jobs_settings.json` and the reports in `reports/`, next to it.
 
 ## ⬇️ Clipping Downloader (desktop app)
 
@@ -296,6 +309,7 @@ python clip_editor.py                        # or start it from a terminal
 45. **Picture in picture** (Framing tab): the gameplay fills the video and the face sits small in a corner with a thin white edge, kept clear of the platform's buttons. Pick the **Corner** and the **Face size**.
 46. **Title bar and border** (Framing tab, for the whole edit): a band in the channel's colours with **The hook**, a **Part number** or **My own words**, at the top or bottom, and an optional **Channel border**. Kids is orange and yellow, Sports dark green with a yellow line, GTA 6 black and purple. When the hook is in the bar it isn't shown again on its own. Works with 9:16, 1:1, 4:5 and 16:9.
 47. **Brand kit…** (beside the channel at the top): one look per channel, kept for every app. Caption font and colours, title bar and border colours, the channel's logo, a short **intro** and **outro** video (up to 6 s each, put first and last in every edit and kept there when you add moments), the voice and voice effect, the layout new moments start with (split screen, picture in picture...) and the Studio's caption style. **Take from this edit** copies the look of the edit you have open. **Save** keeps it (logo and stings are copied into `brand/<channel>/`, so moving the originals doesn't break it); every new edit of that channel then starts in it. **Save and use on this edit** also puts it on the open edit (one Undo step). **Starting look** forgets the kit. In the Studio, pick the channel in **Brand kit** at the top of Make clips: it fills the voice, caption style and logo watermark.
+48. **Export tonight** (Export tab): saves the edit and puts its export on tonight's job list instead of exporting now. **Jobs…** opens the list (see *Jobs, Work tonight and the watch folder*).
 
 Every change saves itself to `My Edits/<date> - <name>/project.json` and can be undone (**Ctrl+Z**, redo **Ctrl+Y**). Reopen an edit with **Open…**. The starter sound effects in `assets/sfx/` were made for this project by `scripts/make_sfx.py` and are free to use; add your own with **Add your own…**. The caption fonts (Montserrat, Anton, Fredoka) download into `custom_fonts/` the first time; without them a plain font is used. Without the emoji font, text still shows but emoji are left out and the app says so. Without mpv the editor still works but shows still pictures; **Open in video player** plays the video in another window.
 

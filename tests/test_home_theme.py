@@ -101,7 +101,8 @@ def test_summary_counts_queue_edits_and_videos_to_post(tmp_path):
 def test_summary_never_fails_on_missing_folders(tmp_path):
     from clipping.gui import home_app as HA
     d = HA.summary({"my_edits": str(tmp_path / "no"), "ready_to_post": str(tmp_path / "no2")})
-    assert d == {"queue_waiting": 0, "queue_failed": 0, "edits_today": 0, "ready_waiting": 0, "recent": []}
+    assert d == {"queue_waiting": 0, "queue_failed": 0, "edits_today": 0, "ready_waiting": 0, "recent": [],
+                 "jobs_now": 0, "jobs_tonight": 0, "jobs_running": 0, "report": None}
 
 
 def test_greeting_and_plural():
