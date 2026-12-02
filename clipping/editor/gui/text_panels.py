@@ -19,6 +19,7 @@ import tempfile
 import tkinter as tk
 from tkinter import colorchooser, filedialog, messagebox, ttk
 
+from clipping.ui.theme import CURRENT as _T  # the colours in use (light or dark)
 from clipping.editor.gui.widgets import ScrollPage, Section  # noqa: F401  (ScrollPage is re-used by app)
 from clipping.editor import captions as C
 from clipping.editor import importer, publish, styles, text_layers, timeline
@@ -45,8 +46,8 @@ class TextPanelsMixin:
         box = ttk.Frame(t, style="Card.TFrame")
         box.pack(fill="x", pady=(6, 4))
         self.caps_list = tk.Listbox(box, height=12, width=10, exportselection=False, relief="flat",
-                                    activestyle="none", highlightthickness=1, highlightbackground="#d0d5dd",
-                                    selectbackground="#e8590c", font=self.base_font)
+                                    activestyle="none", highlightthickness=1, highlightbackground=_T["line"],
+                                    selectbackground=_T["accent"], font=self.base_font)
         scroll = ttk.Scrollbar(box, orient="vertical", command=self.caps_list.yview)
         self.caps_list.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
@@ -365,7 +366,7 @@ class TextPanelsMixin:
         ttk.Checkbutton(row, text="Box behind it", variable=self.hook_box,
                         style="Card.TCheckbutton", command=self._hook_changed).pack(side="left")
         self.hook_swatch = tk.Frame(row, width=18, height=18, background="#" + text_layers.BOX_COLOUR,
-                                    highlightthickness=1, highlightbackground="#667085")
+                                    highlightthickness=1, highlightbackground=_T["muted"])
         self.hook_swatch.pack(side="left", padx=6)
         ttk.Button(row, text="Colour…", width=0, style="Small.TButton",
                    command=self.pick_box_colour).pack(side="left")
@@ -387,8 +388,8 @@ class TextPanelsMixin:
                      values=[n for n, _ in GRID_NAMES]).pack(side="left")
         ttk.Button(t, text="Add pop-up here", command=self.add_popup).pack(anchor="w", pady=(6, 4))
         self.pop_list = tk.Listbox(t, height=5, exportselection=False, relief="flat", activestyle="none",
-                                   highlightthickness=1, highlightbackground="#d0d5dd",
-                                   selectbackground="#e8590c", font=self.base_font)
+                                   highlightthickness=1, highlightbackground=_T["line"],
+                                   selectbackground=_T["accent"], font=self.base_font)
         self.pop_list.pack(fill="x")
         self.pop_list.bind("<<ListboxSelect>>", lambda e: self._popup_selected())
         self._pop_rows: list[dict] = []
@@ -553,7 +554,7 @@ class TextPanelsMixin:
         self.up_title.trace_add("write", lambda *a: self._title_count())
         ttk.Label(t, text="Description", style="Card.TLabel").pack(anchor="w", pady=(6, 0))
         self.up_desc = tk.Text(t, height=4, width=10, wrap="word", relief="flat", font=self.base_font,
-                               highlightthickness=1, highlightbackground="#d0d5dd")
+                               highlightthickness=1, highlightbackground=_T["line"])
         self.up_desc.pack(fill="x")
         ttk.Label(t, text="Hashtags", style="Card.TLabel").pack(anchor="w", pady=(6, 0))
         self.up_tags = tk.StringVar()
@@ -563,7 +564,7 @@ class TextPanelsMixin:
             w.bind("<FocusOut>", lambda e: self._upload_changed())
         self.kids_note = tk.StringVar()
         ttk.Label(t, textvariable=self.kids_note, style="Help.TLabel", wraplength=255,
-                  justify="left", foreground="#c0262d").pack(anchor="w", pady=(6, 0))
+                  justify="left", foreground=_T["bad"]).pack(anchor="w", pady=(6, 0))
 
     def _title_count(self):
         n = len(self.up_title.get())

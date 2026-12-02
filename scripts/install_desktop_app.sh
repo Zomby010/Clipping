@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Adds "Clipping Studio", "Clip Editor" and "Clipping Downloader" to the Ubuntu app menu and puts
-# their icons on the Desktop.
+# Adds "Clipping" (the Home screen), "Clipping Studio", "Clip Editor" and "Clipping Downloader"
+# to the Ubuntu app menu. The Desktop gets one icon, "Clipping", which opens the other three.
+# Desktop icons you already have for the other apps are kept (and updated).
 # Run from anywhere:  bash scripts/install_desktop_app.sh
 set -euo pipefail
 
@@ -52,9 +53,10 @@ APPS_DIR="$HOME/.local/share/applications"
 mkdir -p "$APPS_DIR"
 DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
 
-# make_launcher <id> <name> <comment> <script> <icon> <window class>
+# make_launcher <id> <name> <comment> <script> <icon> <window class> <desktop: yes | keep>
+#   yes  = put the icon on the Desktop;  keep = only update a Desktop icon that is already there
 make_launcher() {
-  local app_id="$1" name="$2" comment="$3" script="$4" icon="$5" wm_class="$6"
+  local app_id="$1" name="$2" comment="$3" script="$4" icon="$5" wm_class="$6" on_desktop="${7:-yes}"
   local desktop_file="$APPS_DIR/$app_id.desktop"
   cat > "$desktop_file" <<DESKTOP
 [Desktop Entry]
@@ -69,7 +71,7 @@ Categories=AudioVideo;Video;
 StartupWMClass=$wm_class
 DESKTOP
   chmod +x "$desktop_file"
-  if [ -d "$DESKTOP_DIR" ]; then
+  if [ -d "$DESKTOP_DIR" ] && { [ "$on_desktop" = yes ] || [ -e "$DESKTOP_DIR/$app_id.desktop" ]; }; then
     cp "$desktop_file" "$DESKTOP_DIR/$app_id.desktop"
     chmod +x "$DESKTOP_DIR/$app_id.desktop"
     # Ubuntu asks you to "Allow Launching" unless the icon is marked trusted.
@@ -77,18 +79,22 @@ DESKTOP
   fi
 }
 
+make_launcher clipping-home "Clipping" "Download, make clips, edit and post: start here" \
+  clipping_home.py assets/app/home.png ClippingHome yes
 make_launcher clipping-studio "Clipping Studio" "Turn long videos into Shorts" \
-  clipping_studio.py assets/app/icon.png ClippingStudio
+  clipping_studio.py assets/app/icon.png ClippingStudio keep
 make_launcher clip-editor "Clip Editor" "Pick your own moments and edit them into Shorts" \
-  clip_editor.py assets/app/clip-editor.png ClipEditor
+  clip_editor.py assets/app/clip-editor.png ClipEditor keep
 make_launcher clipping-downloader "Clipping Downloader" "Download videos and keep them in your own folder" \
-  clipping_downloader.py assets/app/downloader.png ClippingDownloader
+  clipping_downloader.py assets/app/downloader.png ClippingDownloader keep
 
 update-desktop-database "$APPS_DIR" 2>/dev/null || true
 
-echo "Done. Open 'Clipping Studio', 'Clip Editor' or 'Clipping Downloader' from the app menu or the Desktop icons."
+echo "Done. Open 'Clipping' from the Desktop or the app menu: it starts the Downloader, Clipping Studio and Clip Editor."
+echo "Each app is also in the app menu on its own."
 echo "If the Desktop icon shows a warning, right-click it and choose 'Allow Launching'."
 echo "You can also start them from a terminal:"
+echo "  $PY $REPO_DIR/clipping_home.py"
 echo "  $PY $REPO_DIR/clipping_studio.py"
 echo "  $PY $REPO_DIR/clip_editor.py"
 echo "  $PY $REPO_DIR/clipping_downloader.py"

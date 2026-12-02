@@ -33,39 +33,18 @@ from clipping.downloader import lists as L
 from clipping.downloader import settings as DS
 from clipping.downloader import signin, updater
 from clipping.downloader import sites as SITES
+from clipping.ui import theme
 from clipping.gui.downloader_panels import ListPanelMixin, QueuePanelMixin, SettingsMixin, SourcesTabMixin
 
 APP_NAME = "Clipping Downloader"
 REPO_DIR = DS.REPO_DIR
 
-COLORS = {
-    "bg": "#f6f7f9",
-    "card": "#ffffff",
-    "text": "#1d2330",
-    "muted": "#667085",
-    "accent": "#e8590c",
-    "accent_dark": "#c2410c",
-    "ok": "#12805c",
-    "bad": "#c0262d",
-    "warn": "#b54708",
-}
+# The colours in use; theme.use() fills them from the saved look when a window opens.
+COLORS = theme.palette()
 THUMB_SIZE = (320, 180)
 
 
-def ui_font(root) -> tuple[str, int]:
-    """A proportional font that is really there (as the Clip Editor does): some Python
-    builds give Tk only old X11 fonts, where "Ubuntu" silently turns into a typewriter font."""
-    from tkinter import font as tkfont
-    if not sys.platform.startswith("linux"):
-        return ("Segoe UI", 10)
-    have = {f.lower(): f for f in tkfont.families(root)}
-    if "ubuntu" in have:
-        return ("Ubuntu", 11)
-    family = next((have[n] for n in ("dejavu sans", "noto sans", "nimbus sans l", "helvetica") if n in have),
-                  "helvetica")
-    for name in ("TkDefaultFont", "TkTextFont", "TkHeadingFont", "TkMenuFont"):
-        tkfont.nametofont(name, root=root).configure(family=family, size=10)
-    return (family, 10)
+ui_font = theme.ui_font   # kept under its old name
 
 
 def fmt_duration(seconds: float | None) -> str:
@@ -179,6 +158,7 @@ class DownloaderApp(QueuePanelMixin, ListPanelMixin, SourcesTabMixin, SettingsMi
 
     # ------------------------------------------------------------------ look
     def _style(self):
+        theme.use(COLORS)
         st = ttk.Style(self.root)
         try:
             st.theme_use("clam")
@@ -187,12 +167,13 @@ class DownloaderApp(QueuePanelMixin, ListPanelMixin, SourcesTabMixin, SettingsMi
         base = ui_font(self.root)
         self.base_font = base
         self.root.option_add("*TCombobox*Listbox.font", base)
-        st.configure(".", background=COLORS["bg"], foreground=COLORS["text"], font=base)
+        theme.style_base(self.root, st, base, COLORS)
         st.configure("Page.TFrame", background=COLORS["bg"])
         st.configure("Page.TCheckbutton", background=COLORS["bg"])
         st.configure("Card.TFrame", background=COLORS["card"])
         st.configure("Card.TLabel", background=COLORS["card"])
         st.configure("Card.TCheckbutton", background=COLORS["card"])
+        st.map("Card.TCheckbutton", background=[("active", COLORS["card"])])
         st.configure("CardTitle.TLabel", background=COLORS["card"], font=(base[0], base[1] + 3, "bold"))
         st.configure("Help.TLabel", background=COLORS["card"], foreground=COLORS["muted"])
         st.configure("Warn.TLabel", background=COLORS["card"], foreground=COLORS["warn"])
@@ -200,19 +181,15 @@ class DownloaderApp(QueuePanelMixin, ListPanelMixin, SourcesTabMixin, SettingsMi
         st.configure("Sub.TLabel", background=COLORS["bg"], foreground=COLORS["muted"])
         st.configure("Status.TLabel", background=COLORS["bg"])
         st.configure("Head.TLabel", background=COLORS["bg"], font=(base[0], base[1] + 2, "bold"))
-        st.configure("Start.TButton", font=(base[0], base[1] + 2, "bold"), foreground="white",
-                     background=COLORS["accent"], padding=(22, 10), borderwidth=0)
-        st.map("Start.TButton", background=[("disabled", "#f3b48f"), ("active", COLORS["accent_dark"])])
-        st.configure("TButton", padding=(12, 6))
-        st.configure("Big.TEntry", padding=8)
-        st.configure("TNotebook", background=COLORS["bg"], borderwidth=0)
-        st.configure("TNotebook.Tab", padding=(12, 6), font=(base[0], base[1] + 1))
-        st.map("TNotebook.Tab", background=[("selected", COLORS["card"])])
-        st.configure("Horizontal.TProgressbar", troughcolor="#e8eaee", background=COLORS["accent"])
-        st.configure("Treeview", rowheight=26)
+        theme.accent_button(st, "Start.TButton", base, COLORS, padding=(24, 11))
+        st.configure("TButton", padding=(14, 8))
+        st.configure("Big.TEntry", padding=9)
+        st.configure("TNotebook.Tab", padding=(14, 8), font=(base[0], base[1] + 1))
+        st.configure("Treeview", rowheight=28)
 
     # ------------------------------------------------------------------ layout
     def _build(self):
+        theme.accent_strip(self.root, COLORS)
         page = ttk.Frame(self.root, style="Page.TFrame", padding=14)
         page.pack(fill="both", expand=True)
         self.page = page
@@ -267,7 +244,7 @@ class DownloaderApp(QueuePanelMixin, ListPanelMixin, SourcesTabMixin, SettingsMi
 
     def _build_card(self, parent):
         self.card_frame = ttk.Frame(parent, style="Card.TFrame", padding=12)
-        self.thumb = tk.Label(self.card_frame, background="#e8eaee", width=THUMB_SIZE[0] // 8, height=THUMB_SIZE[1] // 17,
+        self.thumb = tk.Label(self.card_frame, background=COLORS["trough"], width=THUMB_SIZE[0] // 8, height=THUMB_SIZE[1] // 17,
                               text="", borderwidth=0)
         self.thumb.grid(row=0, column=0, rowspan=8, sticky="nw", padx=(0, 14))
         self.card_frame.columnconfigure(1, weight=1)

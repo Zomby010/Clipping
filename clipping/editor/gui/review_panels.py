@@ -15,6 +15,7 @@ import tkinter as tk
 from datetime import datetime
 from tkinter import messagebox, ttk
 
+from clipping.ui.theme import CURRENT as _T  # the colours in use (light or dark)
 from clipping.editor import review as R
 from clipping.editor import templates as T
 from clipping.editor import timeline
@@ -31,8 +32,8 @@ class ReviewPanelsMixin:
         self._heading(t, "Check before posting", "The app looks for anything that could hurt the video.")
         ttk.Button(t, text="Check my edit", style="Accent.TButton", command=self.run_checks).pack(anchor="w")
         self.find_list = tk.Listbox(t, height=6, exportselection=False, relief="flat", activestyle="none",
-                                    highlightthickness=1, highlightbackground="#d0d5dd",
-                                    selectbackground="#e8590c", font=self.base_font)
+                                    highlightthickness=1, highlightbackground=_T["line"],
+                                    selectbackground=_T["accent"], font=self.base_font)
         self.find_list.pack(fill="x", pady=(6, 0))
         self.find_list.bind("<<ListboxSelect>>", lambda e: self._finding_selected())
         self.find_text = tk.StringVar(value="Press Check my edit.")

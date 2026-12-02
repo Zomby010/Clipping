@@ -21,6 +21,7 @@ import tempfile
 import tkinter as tk
 from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
 
+from clipping.ui.theme import CURRENT as _T  # the colours in use (light or dark)
 from clipping.editor import cutout as CU
 from clipping.editor import overlays as O
 from clipping.editor import project as P
@@ -274,8 +275,8 @@ class ExtrasPanelsMixin:
                                                                                                         padx=4)
         ttk.Button(row, text="Add here", width=0, command=self.add_sticker_here).pack(side="left", padx=4)
         self.stk_list = tk.Listbox(t, height=3, exportselection=False, relief="flat", activestyle="none",
-                                   highlightthickness=1, highlightbackground="#d0d5dd",
-                                   selectbackground="#e8590c", font=self.base_font)
+                                   highlightthickness=1, highlightbackground=_T["line"],
+                                   selectbackground=_T["accent"], font=self.base_font)
         self.stk_list.pack(fill="x", pady=(4, 0))
         ttk.Button(t, text="Delete", width=0, command=self.delete_sticker).pack(anchor="w", pady=(4, 0))
         ttk.Label(t, text="Move and resize them with Place on video (under the player).", style="Help.TLabel",
@@ -294,8 +295,8 @@ class ExtrasPanelsMixin:
         files = self.stk_lib.get(self.stk_group.get(), [])
         for n, path in enumerate(files[:20]):
             pic = self._sticker_pic(path)
-            cell = tk.Button(self.stk_grid, image=pic, relief="flat", borderwidth=0, background="#ffffff",
-                             highlightthickness=2, highlightbackground="#e8590c" if path == self.stk_path else "#ffffff",
+            cell = tk.Button(self.stk_grid, image=pic, relief="flat", borderwidth=0, background=_T["card"],
+                             highlightthickness=2, highlightbackground=_T["accent"] if path == self.stk_path else _T["card"],
                              command=lambda p=path: self._pick_sticker(p))
             if pic is None:
                 cell.configure(text=os.path.basename(path)[:8], width=7)

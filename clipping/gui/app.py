@@ -26,23 +26,14 @@ import tkinter as tk
 from tkinter import messagebox, simpledialog, ttk, filedialog
 
 from clipping.gui import settings as S
+from clipping.ui import theme
 from clipping.story import MAX_ANGLES as MAX_STORY_ANGLES, parse_angles as S_angles
 
 APP_NAME = "Clipping Studio"
 MAX_LOG_LINES = 3000
 
-COLORS = {
-    "bg": "#f6f7f9",
-    "card": "#ffffff",
-    "text": "#1d2330",
-    "muted": "#667085",
-    "accent": "#e8590c",
-    "accent_dark": "#c2410c",
-    "ok": "#12805c",
-    "bad": "#c0262d",
-    "log_bg": "#10141c",
-    "log_fg": "#d7dde8",
-}
+# The colours in use; theme.use() fills them from the saved look when a window opens.
+COLORS = theme.palette()
 
 
 # Label -> value of "use the video's own subtitles". Whisper is used if the video has none.
@@ -99,6 +90,7 @@ class StudioApp:
         self._style()
         self._make_vars()
 
+        theme.accent_strip(root, COLORS)
         self.tabs = ttk.Notebook(root)
         self.tabs.pack(fill="both", expand=True, padx=10, pady=10)
         self.tab_make = ttk.Frame(self.tabs, style="Page.TFrame", padding=14)
@@ -122,35 +114,33 @@ class StudioApp:
 
     # ------------------------------------------------------------------ look
     def _style(self):
+        theme.use(COLORS)
         st = ttk.Style(self.root)
         try:
             st.theme_use("clam")
         except tk.TclError:
             pass
-        base = ("Ubuntu", 11) if sys.platform.startswith("linux") else ("Segoe UI", 10)
+        base = theme.ui_font(self.root)
         self.root.option_add("*TCombobox*Listbox.font", base)
         self.base_font = base
-        st.configure(".", background=COLORS["bg"], foreground=COLORS["text"], font=base)
+        theme.style_base(self.root, st, base, COLORS)
         st.configure("Page.TFrame", background=COLORS["bg"])
         st.configure("Card.TFrame", background=COLORS["card"])
-        st.configure("Card.TLabelframe", background=COLORS["card"], bordercolor="#e3e6eb", relief="solid")
+        st.configure("Card.TLabelframe", background=COLORS["card"], bordercolor=COLORS["border"], relief="solid")
         st.configure("Card.TLabelframe.Label", background=COLORS["card"], foreground=COLORS["text"],
                      font=(base[0], base[1] + 1, "bold"))
         st.configure("Card.TLabel", background=COLORS["card"])
         st.configure("Card.TCheckbutton", background=COLORS["card"])
+        st.map("Card.TCheckbutton", background=[("active", COLORS["card"])])
         st.configure("Help.TLabel", background=COLORS["card"], foreground=COLORS["muted"],
                      font=(base[0], base[1] - 1))
         st.configure("Title.TLabel", background=COLORS["bg"], font=(base[0], base[1] + 7, "bold"))
         st.configure("Sub.TLabel", background=COLORS["bg"], foreground=COLORS["muted"])
         st.configure("Status.TLabel", background=COLORS["bg"], font=(base[0], base[1] + 1, "bold"))
-        st.configure("Start.TButton", font=(base[0], base[1] + 2, "bold"), foreground="white",
-                     background=COLORS["accent"], padding=(22, 10), borderwidth=0)
-        st.map("Start.TButton", background=[("disabled", "#f3b48f"), ("active", COLORS["accent_dark"])])
-        st.configure("TButton", padding=(12, 6))
-        st.configure("TNotebook", background=COLORS["bg"], borderwidth=0)
-        st.configure("TNotebook.Tab", padding=(10, 6), font=(base[0], base[1] + 1))
-        st.map("TNotebook.Tab", background=[("selected", COLORS["card"])])
-        st.configure("Horizontal.TProgressbar", troughcolor="#e8eaee", background=COLORS["accent"])
+        theme.accent_button(st, "Start.TButton", base, COLORS, padding=(24, 11))
+        theme.accent_button(st, "Accent.TButton", base, COLORS, padding=(18, 8), size_up=1)
+        st.configure("TButton", padding=(14, 8))
+        st.configure("TNotebook.Tab", padding=(14, 8), font=(base[0], base[1] + 1))
 
     # ------------------------------------------------------------------ data
     def _make_vars(self):
@@ -309,7 +299,7 @@ class StudioApp:
         links_card.pack(fill="x")
         self.links = tk.Text(links_card, height=3, wrap="none", relief="flat", background=COLORS["card"],
                              font=self.base_font,
-                             highlightthickness=1, highlightbackground="#d0d5dd", highlightcolor=COLORS["accent"])
+                             highlightthickness=1, highlightbackground=COLORS["line"], highlightcolor=COLORS["accent"])
         self.links.pack(fill="x")
         saved_links = self.data.get("links") or ""
         if saved_links:

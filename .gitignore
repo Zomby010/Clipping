@@ -32,3 +32,4 @@ assets/reactions/**
 # Downloader: your own choices
 downloader_settings.json
 downloader_settings.json.tmp
+look_settings.json

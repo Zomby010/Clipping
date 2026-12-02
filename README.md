@@ -189,6 +189,17 @@ The app starts with laptop-friendly choices: speech recognition on the CPU (`sma
 - Paste two or more links and tick **Join links into one story** (`--join`) to cut clips from all of them. Write `V2 11:40` in a story angle for 11:40 in the second link; times after it stay in that video until the next `V` mark.
 - **Follow my story times** (`--storyline-cuts`) lets one clip jump between moments, in the order your angle tells them. One angle per clip.
 
+## 🏠 Clipping Home (start here)
+
+```bash
+python clipping_home.py                  # or the "Clipping" icon on the Desktop (bash scripts/install_desktop_app.sh)
+```
+
+- Three big tiles: **Download** (the Downloader), **Make clips** (Clipping Studio) and **Edit and post** (Clip Editor).
+- **Waiting for you** counts downloads in the queue (and failed ones), edits you made today and exported videos not posted yet, each with a button to deal with it.
+- **Latest downloads** sends a video straight to **Make clips** or **Edit**.
+- **Channel colour** (Kids, Sports, GTA 6 or all channels) and **Dark look** change every app. Windows that are open change the next time you open them. The choice is kept in `look_settings.json`.
+
 ## ⬇️ Clipping Downloader (desktop app)
 
 Download videos and **keep** them, from YouTube (videos, Shorts), TikTok, Instagram, Facebook, X, Snapchat Spotlight, Reddit, Twitch, Kick, Vimeo, Dailymotion and any other site yt-dlp knows.

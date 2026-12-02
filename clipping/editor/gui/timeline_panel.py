@@ -192,7 +192,7 @@ class TimelineMixin:
                                width=3 if chosen else 1, stipple="gray50" if p.index == dragging else "",
                                tags=(f"seg{p.index}",))
             if x1 - x0 > 18:
-                c.create_text((x0 + x1) / 2, moments_y + LANE_H / 2, text=str(p.index + 1), fill=colors["text"],
+                c.create_text((x0 + x1) / 2, moments_y + LANE_H / 2, text=str(p.index + 1), fill=colors["seg_text"],
                               font=(self.base_font[0], 9, "bold"))
             for key in seg.keys or []:          # phase D: keyframes as small diamonds
                 kx, ky = x_of(p.edit_start + float(key["t"])), moments_y + LANE_H - 3
@@ -250,7 +250,7 @@ class TimelineMixin:
             c.create_rectangle(x0, y + 1, max(x0 + 3, x1), y + LANE_H - 1, fill=colors["seg"],
                                outline=colors["seg_line"], width=3 if i == sel else 1, tags=("original",))
             if x1 - x0 > 18:
-                c.create_text((x0 + x1) / 2, y + LANE_H / 2, text=str(i + 1), fill=colors["text"],
+                c.create_text((x0 + x1) / 2, y + LANE_H / 2, text=str(i + 1), fill=colors["seg_text"],
                               font=(self.base_font[0], 9, "bold"))
         if self.watch.get() == "source" and self.player.path == src.path:
             x = x_of(self.player.time())

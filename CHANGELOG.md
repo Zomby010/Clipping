@@ -11,6 +11,11 @@ All notable changes to the **OpenSource Clipping** project will be documented in
 ## [Unreleased]
 
 ### Added
+- Upgrade phase 3, **new look and Home screen**:
+  - **Clipping Home** (`clipping_home.py`, `clipping/gui/home_app.py`): one window with three big tiles, **Download**, **Make clips** and **Edit and post**; **Waiting for you** (downloads in the queue and failed, edits made today, exported videos not posted yet); **Latest downloads** with **Make clips** and **Edit** for each. It refreshes when you come back to it.
+  - **Light or dark look and a colour per channel** (`clipping/ui/theme.py`): Kids orange, Sports green, GTA 6 purple, or the usual orange for all channels. Chosen on Home, kept in `look_settings.json`, and used by Home, Clipping Studio, Clip Editor and the Downloader (a thin bar in the channel colour along the top of each window). The light look with no channel is the same colours as before.
+  - Bigger buttons and tabs in Clipping Studio and the Downloader (the Clip Editor keeps its sizes, it is packed tight).
+  - The installer puts one **Clipping** icon on the Desktop; the other apps stay in the app menu, and Desktop icons you already have are kept.
 - Upgrade phase 2, **Downloader queue, lists and sign-in**:
   - **Queue** tab (`download_queue.py`): many videos, one or two at a time, Pause, Carry on (yt-dlp continues the `.part` file), Stop, Retry, Up/Down, Remove, Clear finished, Pause all, speed limit; kept in the history database, so it is still there (and carries on) after the Downloader is closed. With no internet it waits and tries again every minute.
   - **Only on Wi-Fi** (`network.py`): the queue holds on mobile data or a Wi-Fi NetworkManager marks as metered (a phone hotspot).
