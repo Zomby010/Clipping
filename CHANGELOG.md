@@ -11,6 +11,11 @@ All notable changes to the **OpenSource Clipping** project will be documented in
 ## [Unreleased]
 
 ### Added
+- Upgrade phase 9b, **series tracker and pinned comments** (`clipping/plan/series.py`, Upload tab of the Clip Editor):
+  - An edit can be part of a **series** (name and part; the next number is filled in, kept in `clipping.db` `series_parts`, saved in the edit as `series`). The part feeds the title bar's Part number, the title ("... (Part 3)") and an ending line ("Part 4 tomorrow", written by Claude with a plain fallback, editable) at the end of the description. Exports carry `series` and `series_part` in the upload list.
+  - Today's plan keeps parts in order on following days (**Fill the day** only uses a part after the one before it is posted or planned on an earlier day) and warns, in the plan and in the dry run, when a part would post before the one before it.
+  - **Pinned comment**: Claude drafts one per Short (plain fallback without Claude), with **Copy** in the Upload tab and **Comment…** on each plan slot, plus a link to the video in YouTube Studio. YouTube's API can't pin it.
+  - Edits saved before open unchanged (no series).
 - Upgrade phase 9a, **daily plan and calendar** (`clipping/plan/`):
   - **Today's plan** (card on Home): Kids, Sports and GTA 6 (and Other, in Settings), two slots a day at 12:30 and 19:30 Nairobi time, each changeable, with Lagos and Johannesburg times. Day and week views; slots and posts are kept in `clipping.db` (`plan_slots`, `plan_posts`).
   - **Fill the day** from the upload list (oldest first, right channel, never the same source moment twice a day), drag between slots, or pick from a list. Each slot shows the cover, title, length, its phase 7 check and where it goes.

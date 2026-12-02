@@ -183,8 +183,38 @@ def candidates(rows: list[dict], channel: str, skip: set[str] | None = None) -> 
     return sorted(got, key=lambda r: (r.get("exported_at") or "", r.get("rank") or 0))
 
 
+def _part_order(row: dict):
+    from clipping.plan import series as SR
+    s = SR.series_of(row)
+    return (row.get("exported_at") or "", s[1] if s else 0, row.get("rank") or 0)
+
+
+def planned_days() -> dict[str, str]:
+    """{video_path: day} for every Short in a slot."""
+    conn = SL.connect()
+    try:
+        return {r["video_path"]: r["day"] for r in conn.execute("SELECT day, video_path FROM plan_slots WHERE video_path != ''")}
+    finally:
+        conn.close()
+
+
+def series_warnings(rows: list[dict]) -> list[str]:
+    """Parts planned out of order, across every day in the plan."""
+    from clipping.plan import series as SR
+    conn = SL.connect()
+    try:
+        slots = [dict(r) for r in conn.execute("SELECT * FROM plan_slots WHERE video_path != ''")]
+    finally:
+        conn.close()
+    cfg = SL.settings()["times"]
+    for s in slots:
+        s["time"] = SL._hhmm(s.get("time"), cfg.get(s["channel"], SL.DEFAULT_TIMES)[s["slot"]])
+    return SR.order_warnings(rows, slots, is_posted)
+
+
 def fill_day(day: date | str, rows: list[dict]) -> int:
     """Fill the day's empty slots. Returns how many slots were filled."""
+    from clipping.plan import series as SR
     key = SL.day_key(day)
     used = [moments(by_path(rows, s["video_path"]))
             for slot_list in SL.get_day(key).values() for s in slot_list
@@ -194,10 +224,12 @@ def fill_day(day: date | str, rows: list[dict]) -> int:
         for s in slot_list:
             if s["video_path"] or s["state"] != "planned":
                 continue
-            for row in candidates(rows, ch):
+            for row in sorted(candidates(rows, ch), key=_part_order):
                 m = moments(row)
                 if any(same_moment(m, u) for u in used):
                     continue
+                if not SR.ready_for_day(row, rows, key, planned_days(), is_posted):
+                    continue                      # an earlier part has to go out first
                 SL.put_video(key, ch, s["slot"], row["video_path"])
                 used.append(m)
                 filled += 1
@@ -229,6 +261,27 @@ def describe_slot(slot: dict, rows: list[dict]) -> dict:
 
 def _target_on(target: str) -> bool:
     return SL.settings().get("targets", {}).get(target, True)
+
+
+# ================================================================ pinned comment (phase 9b)
+def pinned_draft(row: dict) -> str:
+    """The saved pinned comment draft of the Short's edit, else a plain one."""
+    from clipping.plan import series as SR
+    try:
+        from clipping.editor import project as P
+        project, _ = P.load(row.get("edit_folder") or "")
+    except Exception:  # noqa: BLE001
+        return "What would you have done here? Tell me below."
+    return SR.pinned_for(project) or SR.fallback_pinned(project)
+
+
+def studio_link_for(row: dict) -> str:
+    """YouTube Studio's comments page for the video, once it has been sent to YouTube."""
+    from clipping.plan import series as SR
+    vid = row.get("youtube_video_id") or next(
+        (p["result_id"] for p in reversed(SL.posts_for(row["video_path"]))
+         if p["target"] == "youtube" and p["result_id"] and p["privacy"] != "test"), "")
+    return SR.studio_link(vid) if vid else ""
 
 
 # ================================================================ scheduling
@@ -321,11 +374,13 @@ def _steps(a: dict, row: dict, ch: str, test: bool, pz_client, pz_error: str, re
         a["skip"] = "No place is switched on for this Short."
 
 
-def describe_actions(actions: list[dict]) -> str:
+def describe_actions(actions: list[dict], warnings: list[str] | None = None) -> str:
     """The dry run in words."""
     if not actions:
         return "Nothing to schedule: no slot has a Short in it."
     lines = []
+    for w in warnings or []:
+        lines.append(f"⚠ {w}")
     for a in actions:
         when = a["when"].astimezone(ZoneInfo(SL.TZ)).strftime("%a %d %b %H:%M")
         lines.append(f"{a['channel']} · {when} · {a['title'] or a['video_path']}")

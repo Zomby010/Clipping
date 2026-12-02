@@ -152,6 +152,9 @@ class PlanWindow:
         else:
             self.day_var.set(pretty_day(self.day.isoformat()))
             self._day()
+        warn = CAL.series_warnings(self.rows)
+        if warn:
+            self.status.set("⚠ " + "  ⚠ ".join(warn))
 
     # ------------------------------------------------------------------ the day
     def _day(self):
@@ -211,6 +214,8 @@ class PlanWindow:
         locked = d["state"] != "planned"
         ttk.Button(btns, text="Pick…", width=0, state="disabled" if locked else "normal",
                    command=lambda d=d: self.pick(d)).pack(side="left")
+        if d["row"]:
+            ttk.Button(btns, text="Comment…", width=0, command=lambda d=d: self.comment(d)).pack(side="left")
         if d["video_path"]:
             ttk.Button(btns, text="Clear", width=0, state="disabled" if locked else "normal",
                        command=lambda d=d: self.clear(d)).pack(side="left", padx=4)
@@ -302,6 +307,38 @@ class PlanWindow:
         self.pick_win = win
         return win
 
+    # ------------------------------------------------------------------ pinned comment (phase 9b)
+    def comment(self, d):
+        """The pinned comment draft for this Short, with Copy and the link to YouTube Studio."""
+        from clipping.plan import series as SR
+        text = CAL.pinned_draft(d["row"])
+        link = CAL.studio_link_for(d["row"])
+        win = tk.Toplevel(self.win)
+        win.title("Pinned comment")
+        win.configure(background=COLORS["bg"])
+        win.geometry("480x260")
+        ttk.Label(win, text="YouTube can't pin a comment for you. Copy this, post it under the video and pin it.",
+                  style="PlanSub.TLabel", wraplength=440, justify="left").pack(anchor="w", padx=12, pady=(12, 4))
+        box = tk.Text(win, height=5, wrap="word", background=COLORS["card"], foreground=COLORS["text"])
+        box.insert("1.0", text)
+        box.pack(fill="x", padx=12)
+
+        def copy():
+            self.win.clipboard_clear()
+            self.win.clipboard_append(box.get("1.0", "end").strip())
+            self.status.set("Pinned comment copied.")
+        row = ttk.Frame(win, style="Plan.TFrame")
+        row.pack(fill="x", padx=12, pady=10)
+        ttk.Button(row, text="Copy", command=copy).pack(side="left")
+        studio = ttk.Button(row, text="Open in YouTube Studio", state="normal" if link else "disabled",
+                            command=lambda: __import__("webbrowser").open(link))
+        studio.pack(side="left", padx=8)
+        if not link:
+            ttk.Label(win, text="The video isn't on YouTube yet (schedule the day first).", style="PlanSub.TLabel").pack(
+                anchor="w", padx=12)
+        self.comment_win, self.comment_box, self.comment_link = win, box, link
+        return win
+
     # ------------------------------------------------------------------ settings
     def open_settings(self):
         cfg = SL.settings()
@@ -343,7 +380,7 @@ class PlanWindow:
     def show_dry_run(self, test_default: bool = False):
         """The dry run: what goes where and when. Nothing is sent until "Yes, schedule"."""
         actions = self.dry_fn(self._days(), self.rows)
-        text = CAL.describe_actions(actions)
+        text = CAL.describe_actions(actions, CAL.series_warnings(self.rows))
         self.last_dry = text
         win = tk.Toplevel(self.win)
         win.title("Schedule: check before it goes")
