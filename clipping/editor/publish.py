@@ -148,6 +148,8 @@ def write_extras(project, folder: str, video_path: str, fonts: dict | None = Non
         with open(srt, "w", encoding="utf-8") as f:
             f.write(library._load_captions_export().to_srt(lines))
         written.append(srt)
+        from clipping.transcripts import index      # upgrade phase 11: searchable
+        index.quietly(index.add_srt, srt, video_path, project.channel)
     from clipping.editor import translate   # phase E: the translated captions, as their own file
     other = translate.srt_lines(project)
     if other:

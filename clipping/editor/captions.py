@@ -321,6 +321,15 @@ def transcribe_range(path: str, start: float, end: float, transcriber, cache_dir
     return words
 
 
+def _index_words(path: str, words: list[dict], start: float, end: float, channel: str = "") -> None:
+    """Upgrade phase 11: keep every transcript in the searchable index (never stops the captions)."""
+    try:
+        from clipping.transcripts import index
+        index.quietly(index.add_words, path, words, start, end, channel)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def uncaptioned(project) -> list:
     """Moments with sound that have never had captions made."""
     have = {c.get("segment_id") for c in project.captions}
@@ -346,6 +355,7 @@ def transcribe_segments(project, transcriber, cache_dir: str, max_words: int = 4
         if src is None or not src.has_audio:
             continue
         words = transcribe_range(src.path, seg.source_in, seg.source_out, transcriber, cache_dir)
+        _index_words(src.path, words, seg.source_in, seg.source_out, project.channel)
         for cap in captions_from_words(project, seg, words, max_words):
             cap["source_id"] = seg.source_id
             out.append(cap)

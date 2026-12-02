@@ -184,6 +184,11 @@ def organize_run(manifest: list[dict], cfg, story: dict | None = None) -> str | 
             with open(srt_path, "w", encoding="utf-8") as f:
                 f.write(captions_export.to_srt(lines, offset=offset))
             item["captions_path"] = srt_path
+            try:                                   # upgrade phase 11: searchable
+                from clipping.transcripts import index
+                index.quietly(index.add_srt, srt_path, new_video, item.get("channel") or "")
+            except Exception:  # noqa: BLE001
+                pass
 
         # Voice-over audio (moved) + script
         vo_audio = item.get("voiceover_audio_path")

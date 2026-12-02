@@ -146,6 +146,7 @@ class HomeApp:
         root.minsize(820, 580)
         self.build()
         root.after(1500, self._morning_fetch)
+        root.after(2500, self._morning_trends)
         root.bind("<FocusIn>", self._on_focus, add="+")
 
     # ------------------------------------------------------------------ look
@@ -192,6 +193,13 @@ class HomeApp:
         ttk.Label(left, text=APP_NAME, style="Title.TLabel").pack(anchor="w")
         self.hello_var = tk.StringVar(value=self._hello())
         ttk.Label(left, textvariable=self.hello_var, style="Sub.TLabel").pack(anchor="w")
+        find = ttk.Frame(left, style="Page.TFrame")          # upgrade phase 11: find a line in any video
+        find.pack(anchor="w", pady=(6, 0))
+        self.find_var = tk.StringVar()
+        self.find_entry = ttk.Entry(find, textvariable=self.find_var, width=30)
+        self.find_entry.pack(side="left")
+        self.find_entry.bind("<Return>", lambda e: self.open_find())
+        ttk.Button(find, text="Find a line", width=0, command=self.open_find).pack(side="left", padx=(6, 0))
 
         look = ttk.Frame(head, style="Page.TFrame")
         look.pack(side="right", anchor="n")
@@ -275,11 +283,43 @@ class HomeApp:
         self.plan_button.pack(side="right")
         self.earn_button = ttk.Button(inner, text="Earnings", command=self.open_earnings)   # upgrade phase 10
         self.earn_button.pack(side="right", padx=(0, 8))
+        self.trends_button = ttk.Button(inner, text="Trends", command=self.open_trends)     # upgrade phase 11
+        self.trends_button.pack(side="right", padx=(0, 8))
 
     def open_plan(self):
         from clipping.plan import gui as PG
         self.plan_window = PG.PlanWindow(self.root, self.base_font)
         return self.plan_window
+
+    def open_trends(self):
+        from clipping.trends import gui as TG
+        self.trends_window = TG.TrendsWindow(self.root, self.base_font)
+        return self.trends_window
+
+    def open_find(self):
+        from clipping.transcripts import gui as XG
+        self.find_window = XG.SearchWindow(self.root, self.base_font, query=self.find_var.get().strip())
+        return self.find_window
+
+    def _morning_trends(self):
+        """Upgrade phase 11: the first time Home opens after 6 AM Nairobi time, make today's trend list
+        in the background (needs YOUTUBE_API_KEY; without it nothing happens)."""
+        if getattr(self, "_trending", False) or not self.fetch_enabled:
+            return
+        try:
+            from clipping.trends import build, store, youtube_popular
+            if not youtube_popular.api_key() or not store.is_due():
+                return
+        except Exception:
+            return
+        self._trending = True
+
+        def work():
+            try:
+                build.build()
+            except Exception:
+                pass
+        threading.Thread(target=work, daemon=True).start()
 
     def open_earnings(self):
         from clipping.analytics import gui as AG

@@ -166,4 +166,10 @@ def download(req: Request, progress=None, cancel: threading.Event | None = None,
         json.dump(note, f, ensure_ascii=False, indent=2)
     entry = history.record(site.key, str(info.get("id") or req.url), url=req.url, title=note["title"],
                            creator=paths.creator_of(info), path=path, quality=c.key, size=size)
+    try:                                       # upgrade phase 11: the subtitles are searchable
+        from clipping.transcripts import index
+        for sub in subs:
+            index.quietly(index.add_srt, sub, path)
+    except Exception:  # noqa: BLE001
+        pass
     return Result(path=path, cover=cover, subtitles=subs, notes=notes, entry=entry)

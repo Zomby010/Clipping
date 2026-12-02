@@ -521,6 +521,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         later.pack(anchor="w", pady=(0, 6))
         ttk.Button(later, text="Export tonight", width=0, command=self.export_tonight).pack(side="left")
         ttk.Button(later, text="Jobs…", width=0, command=self.open_jobs).pack(side="left", padx=(6, 0))
+        ttk.Button(t, text="Find a line…", width=0, command=self.open_find).pack(anchor="w", pady=(0, 6))   # phase 11
         ttk.Label(t, text="Last exports", style="Card.TLabel").pack(anchor="w", pady=(6, 2))
         self.exports_var = tk.StringVar()
         ttk.Label(t, textvariable=self.exports_var, style="Help.TLabel", wraplength=255, justify="left").pack(anchor="w")
@@ -548,6 +549,31 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         armed = tonight.armed(_dt.datetime.now(), s)
         self.status(f"Added to tonight's jobs: export '{self.project.title}'. "
                     + ("Work tonight is on." if armed else "Press Jobs… then Work tonight to start them."))
+
+    def open_find(self):
+        """Upgrade phase 11: find a line in any video, open it here or add it as a moment."""
+        from clipping.transcripts import gui as XG
+        self.find_window = XG.SearchWindow(self.root, self.base_font, on_open=self.open_found, on_add=self.add_found)
+        return self.find_window
+
+    def open_found(self, hit):
+        self.open_video_as_new_edit(hit.video_path)
+        self.player.seek(max(0.0, hit.start - 1))
+
+    def add_found(self, hit) -> str:
+        """Add the moment around a found line to the open edit."""
+        src = next((s for s in self.project.footage() if os.path.normpath(s.path) == os.path.normpath(hit.video_path)), None)
+        if src is None:
+            try:
+                src = self.project.add_source(media.probe(hit.video_path))
+            except media.MediaError as e:
+                return str(e)
+        start, end = max(0.0, hit.start - 1.0), min(float(src.duration or hit.end + 5), hit.end + 5.0)
+        if end - start < 1:
+            return "That moment is too short to add."
+        self.project.add_segment(src.id, start, end)
+        self.commit(f"Added {timeline.format_time(start)}–{timeline.format_time(end)} of {src.name}.")
+        return f"Added to the edit: {timeline.format_time(start)}–{timeline.format_time(end)}."
 
     def open_jobs(self):
         from clipping.gui import jobs_window as JW
@@ -1558,6 +1584,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="clip_editor.py", description=APP_NAME)
     parser.add_argument("--clip", help="open a Clipping Studio clip (a video in My Clips) as a new edit")
     parser.add_argument("--video", help="start a new edit with this video (e.g. one from the Downloader)")
+    parser.add_argument("--at", type=float, default=0.0, help="with --video: where to start watching (seconds)")
     args = parser.parse_args(argv)
     try:
         media.require_ffmpeg()
@@ -1574,7 +1601,11 @@ def main(argv=None):
     if args.clip:
         root.after(300, lambda: app.open_clip(os.path.abspath(args.clip)))
     elif args.video:
-        root.after(300, lambda: app.open_video_as_new_edit(os.path.abspath(os.path.expanduser(args.video))))
+        def start_video():
+            app.open_video_as_new_edit(os.path.abspath(os.path.expanduser(args.video)))
+            if args.at:
+                root.after(500, lambda: app.player.seek(args.at))
+        root.after(300, start_video)
     root.mainloop()
 
 

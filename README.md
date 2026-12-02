@@ -217,6 +217,12 @@ python clipping_home.py                  # or the "Clipping" icon on the Desktop
 2. **Best times**: after 4 weeks of posts, Today's plan may suggest moving a slot an hour toward the time your own posts do best in their first 48 hours. Nothing moves until you press **Yes, move it**.
 3. **Title and cover tests**: at export Claude writes 3 titles and the 3 best covers are kept; the first of each goes out. After 24 hours and again at 48, a Short below that channel's usual views at the same age (the median of its last 20 Shorts) gets the next title and cover. The first swap on each channel asks you; tick **Swap titles by itself** to let it carry on alone. If YouTube refuses a cover on a Short, only the title is swapped. The Earnings screen sums up what won ("questions beat statements on Sports, 7 tests").
 
+### Trends and Find a line
+
+**Trends** on Home is the morning list. The first time Home opens after 6 AM Nairobi time (or when you press **Get today's list**) it gathers the most popular videos in Kenya, Nigeria and South Africa (overall, Gaming and Sports), new uploads from the sources you follow in the Downloader, and, if `pytrends` works, rising searches (otherwise it says "Rising searches not available today"). Claude picks the top 10 to clip, each with the channel it fits, why, and the moment to look for; without Claude the list is sorted by views per hour. Each row has **Download** (adds it to the Downloader's queue), **Skip**, and "Already used" when the Downloader's history has it. It needs a free `YOUTUBE_API_KEY` in `.env` (Clipping Studio's keys tab has the link); the whole list costs 9 of the 10,000 free units a day.
+
+**Find a line** (box on Home, and the Export tab of the Clip Editor): every transcript the apps make (Whisper words in the editor, `.srt` files in My Clips and exported edits, the Downloader's subtitles) goes into one searchable index. Type `six stars` (or a phrase in quotes, plus an optional creator or channel) and every moment it is said is listed with the video, the time and the words around it. **Open in Clip Editor** starts an edit at that time; in the editor, **Add as a moment** puts it in the open edit. **Rebuild the index** adds everything already on disk.
+
 ## 🌙 Jobs, Work tonight and the watch folder
 
 Long jobs (making clips, exports, downloads) can wait for the night, when the laptop is free and data may be cheaper. Press **Jobs…** on Home, in the Studio (next to Stop) or in the Clip Editor (Export tab).
