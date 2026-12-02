@@ -11,6 +11,11 @@ All notable changes to the **OpenSource Clipping** project will be documented in
 ## [Unreleased]
 
 ### Added
+- Upgrade phase 8, **local languages** (`clipping/languages.py`):
+  - English, Swahili, Sheng, Nigerian Pidgin and Zulu, each with what Claude is told when it writes or translates and the free voices that read it. New voices: Daudi and Rehema (Tanzanian Swahili), Themba and Thando (Zulu).
+  - Clip Editor: **Language** in the Voice tab (the script is written in it; a voice that can read it is picked, and picking a voice that can't read it changes the language). Caption **Translate** adds Sheng and Pidgin and tells Claude how each is spoken.
+  - Per channel: brand kits keep `voice_language` and `captions_language` (**Speaks** and **Captions in**); new edits start in them and the translate box starts on the captions language. Kits saved before keep working (the language of their voice).
+  - Studio: `--voiceover-lang` takes `sw`, `sheng`, `pcm` and `zu`; the storyline and the voice-over script follow it, and the brand kit picker sets it.
 - Upgrade phase 7, **checks before posting** (`clipping/editor/post_checks.py`, Check tab of the Clip Editor):
   - **Ready to post?** panel: hook, own work and repeats, each green, amber or red, with the worst as the overall colour. Export and Export tonight run it and ask before exporting anything red.
   - **Hook score**: Claude scores the first 3 seconds 1 to 10 with one fix (pictures, hook, captions, first voice line). Saved in the edit (`review.hook`, stale once the start changes) and in `hook_scores` in `clipping.db`, with the exported video's path; past scores with real "stayed to watch" numbers are shown to Claude.

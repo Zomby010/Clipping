@@ -747,9 +747,10 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     vo_group.add_argument(
         "--voiceover-lang",
-        choices=["id", "en"],
+        choices=["id", "en", "sw", "sheng", "pcm", "zu"],
         default="en",
-        help="Language for the commentary script generation.",
+        help="Language for the commentary script and storyline: en, sw (Swahili), sheng, pcm (Nigerian "
+             "Pidgin), zu (Zulu) or id (Indonesian). Pick a voice that speaks it (sw-KE-*, en-NG-*, zu-ZA-*).",
     )
     vo_group.add_argument(
         "--voiceover-style",

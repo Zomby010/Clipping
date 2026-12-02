@@ -28,6 +28,7 @@ from clipping.editor import project as P
 from clipping.editor import script as S
 from clipping.editor import timeline
 from clipping.editor import voice as V
+from clipping import languages as L
 
 NO_CHARACTER = "(narrator)"
 AUTO_VOICE = "Automatic"
@@ -197,6 +198,14 @@ class StoryPanelsMixin:
         self._heading(t, "Voice", "Free voices for each line. Needs the internet to make them; everything else works without.")
         page = t
         t = self._section(page, "Voice, speed and loudness")
+        ttk.Label(t, text="Language", style="Card.TLabel").pack(anchor="w")
+        self.lang_var = tk.StringVar(value="English")
+        lb = ttk.Combobox(t, textvariable=self.lang_var, state="readonly", values=L.NAMES)
+        lb.pack(fill="x")
+        lb.bind("<<ComboboxSelected>>", lambda e: self._language_changed())
+        ttk.Label(t, text="Claude writes the script in it and a voice that speaks it reads it. Sheng uses the "
+                          "Swahili voices, Pidgin the Nigerian ones.", style="Help.TLabel", wraplength=255,
+                  justify="left").pack(anchor="w", pady=(0, 4))
         ttk.Label(t, text="Voice for this channel", style="Card.TLabel").pack(anchor="w")
         self.voice_var = tk.StringVar()
         cb = ttk.Combobox(t, textvariable=self.voice_var, state="readonly", values=[v[1] for v in V.VOICES])
@@ -366,8 +375,9 @@ class StoryPanelsMixin:
         self.volume_var.set(round(cfg["volume"] * 100))
         self.volume_text.set(f"Voice-over volume: {round(cfg['volume'] * 100)} %")
         made = sum(1 for l in S.visible(pr) if l.get("audio"))
-        self.voice_info.set(f"{made} of {len(S.visible(pr))} lines have a voice. "
-                            f"Language: {'Swahili' if V.language_of(cfg['default']) == 'sw' else 'English'}.")
+        lang = L.script_language(pr)
+        self.lang_var.set(lang.name)
+        self.voice_info.set(f"{made} of {len(S.visible(pr))} lines have a voice. Language: {lang.name}.")
         self.voice_tree.delete(*self.voice_tree.get_children())
         for n, ln in enumerate(S.visible(pr), start=1):
             if ln.get("recorded"):
@@ -633,7 +643,7 @@ class StoryPanelsMixin:
                 self.APP_NAME, "Write the whole script again? This replaces every line (Undo brings them back)."):
             return
         snapshot, cfg, series = self._snapshot(), self._claude_cfg(), self._series_text()
-        language = V.language_of(V.settings(snapshot)["default"])
+        language = L.script_language(snapshot).name          # upgrade phase 8: Sheng, Pidgin, Zulu...
         chars = {c["name"].lower(): c.get("voice", "") for c in V.settings(snapshot)["characters"] if c.get("name")}
         scene_log = list(snapshot.scene_log)
 
@@ -712,7 +722,8 @@ class StoryPanelsMixin:
             return
         note = self.rewrite_note.get() if note is None else note
         snapshot, cfg, series = self._snapshot(), self._claude_cfg(), self._series_text()
-        language = V.language_of(V.voice_for(snapshot, ln))
+        script_lang, line_voice = L.script_language(snapshot), V.voice_for(snapshot, ln)
+        language = (script_lang if L.fits(script_lang, line_voice) else L.for_voice(line_voice)).name
         room, lid = self._room(ln), ln["id"]
 
         def work(progress):
@@ -781,8 +792,26 @@ class StoryPanelsMixin:
         self.run_job("Claude is summarising this episode for the series memory…", work, done)
 
     # ================================================================= voices
+    def _language_changed(self):
+        """Upgrade phase 8: the voice-over's language (and a voice that can read it)."""
+        name = self.lang_var.get()
+        if name == L.script_language(self.project).name and (self.project.voices or {}).get("language"):
+            return
+        lang, new_voice = L.set_script_language(self.project, name)
+        made = sum(1 for ln in S.visible(self.project) if (ln.get("text") or "").strip())
+        note = f"Voice-over language: {lang.name}."
+        if new_voice:
+            note += f" Voice changed to {V.label(new_voice).split(' · ')[0]}."
+        if made:
+            note += " Press Write again for the script in it, then Make voices."
+        self.commit(note)
+
     def _voice_changed(self):
-        self._set_voices(default=self._voice_id_from_label(self.voice_var.get()))
+        voice = self._voice_id_from_label(self.voice_var.get())
+        self._set_voices(default=voice)
+        chosen = (self.project.voices or {}).get("language")
+        if chosen and not L.fits(L.get(chosen), voice):       # the language follows a voice that can't read it
+            self._set_voices(language=L.for_voice(voice).name)
         self.commit("Voice settings changed. Make voices again to use them.")
 
     def _talk_changed(self):

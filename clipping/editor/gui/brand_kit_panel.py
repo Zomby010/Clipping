@@ -181,9 +181,26 @@ class BrandKitMixin:
         file_row(right, "Outro", "outro", VIDEO_TYPES)
         # voice and layout
         heading(right, "Voice and layout")
+        from clipping import languages as L
+        lang_pairs = [(n, n) for n in L.NAMES]
+        cap_pairs = [("", "As spoken")] + lang_pairs
+        combo(right, "Speaks", "voice_language", lang_pairs, 14)
         v["voice"] = tk.StringVar(value=kit["voice"])
-        ttk.Combobox(row(right, "Voice"), textvariable=v["voice"], width=24,
-                     values=[x[0] for x in VOICES]).pack(side="left")
+        voice_box = ttk.Combobox(row(right, "Voice"), textvariable=v["voice"], width=24,
+                                 values=[x[0] for x in VOICES])
+        voice_box.pack(side="left")
+        combo(right, "Captions in", "captions_language", cap_pairs, 14)
+
+        def language_picked(*_a):           # upgrade phase 8: a voice that speaks it
+            lang = L.get(v["voice_language"].get())
+            if not L.fits(lang, v["voice"].get()):
+                v["voice"].set(lang.voices[0])
+
+        def voice_picked(*_a):
+            if not L.fits(L.get(v["voice_language"].get()), v["voice"].get()):
+                v["voice_language"].set(L.for_voice(v["voice"].get()).name)
+        v["voice_language"].trace_add("write", language_picked)
+        voice_box.bind("<<ComboboxSelected>>", voice_picked)
         from clipping.editor.sound import VOICE_EFFECTS
         effects = [("", "None")] + [(k, k.capitalize()) for k in VOICE_EFFECTS if k]
         combo(right, "Voice effect", "voice_effect", effects, 14)
@@ -196,7 +213,8 @@ class BrandKitMixin:
                 out[key] = var.get()
             for key, pairs in (("caption_position", styles.POSITION_LABELS.items()), ("title", TITLE_LABELS),
                                ("logo_corner", CORNER_LABELS), ("voice_effect", effects), ("layout", LAYOUT_LABELS),
-                               ("studio_style", [(s, s.capitalize()) for s in B.STUDIO_STYLES])):
+                               ("studio_style", [(s, s.capitalize()) for s in B.STUDIO_STYLES]),
+                               ("captions_language", cap_pairs)):
                 back = {lab: k for k, lab in pairs}
                 out[key] = back.get(out[key], out[key])
             return B.clean(out, channel)
@@ -207,7 +225,8 @@ class BrandKitMixin:
                 value = got[key]
                 pairs = {"caption_position": styles.POSITION_LABELS.items(), "title": TITLE_LABELS,
                          "logo_corner": CORNER_LABELS, "voice_effect": effects, "layout": LAYOUT_LABELS,
-                         "studio_style": [(s, s.capitalize()) for s in B.STUDIO_STYLES]}.get(key)
+                         "studio_style": [(s, s.capitalize()) for s in B.STUDIO_STYLES],
+                         "captions_language": cap_pairs}.get(key)
                 var.set(dict(pairs).get(value, value) if pairs else value)
 
         def save(use=False):

@@ -68,7 +68,8 @@ def test_save_copies_files_into_the_kits_folder_and_forget_goes_back(tmp_path):
 
 def test_studio_values_from_a_kit(tmp_path):
     kit = B.clean({"voice": "en-KE-AsiliaNeural", "studio_style": "HORMOZI"}, "Sports")
-    assert B.studio_values(kit) == {"voiceover_voice": "en-KE-AsiliaNeural", "font_style": "HORMOZI"}
+    assert B.studio_values(kit) == {"voiceover_voice": "en-KE-AsiliaNeural", "font_style": "HORMOZI",
+                                   "voiceover_lang": "en"}      # upgrade phase 8: the language too
     kit["logo"] = _logo(tmp_path / "l.png")
     kit.update(logo_corner="top-middle", logo_opacity=0.5, logo_size=0.2)
     v = B.studio_values(kit)

@@ -124,6 +124,11 @@ class ExtrasPanelsMixin:
             self.shape_var.set(dict(SHAPE_NAMES).get(render.shape_of(self.project), SHAPE_NAMES[0][1]))
         if hasattr(self, "tr_show"):
             self.tr_show.set(dict(TR.SHOW).get(TR.show_mode(self.project)))
+            if not any(TR.current(c) for c in self.project.captions):   # upgrade phase 8: the channel's choice
+                from clipping import languages as L
+                wanted = L.channel_languages(self.project.channel)["captions"]
+                if wanted:
+                    self.tr_lang.set(wanted)
             have = sum(1 for c in self.project.captions if TR.current(c))
             old = TR.stale(self.project)
             note = f"{have} caption(s) translated" + (f" ({TR.language(self.project)})." if have else ".")
