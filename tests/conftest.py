@@ -14,6 +14,8 @@ os.environ["OSC_LOG_DIR"] = str(Path(_test_state.name) / "logs")
 os.environ["CLIPPING_LOOK_FILE"] = str(Path(_test_state.name) / "look_settings.json")
 # Channel brand kits (upgrade phase 5b): never the real brand_kits.json.
 os.environ["CLIPPING_BRAND_KITS"] = str(Path(_test_state.name) / "brand_kits.json")
+# clipping.db and the rest of the shared data (jobs, posted moments, hook scores): never the real ones.
+os.environ.setdefault("CLIPPING_DATA_DIR", str(Path(_test_state.name) / "data"))
 
 
 @pytest.fixture(scope="session", autouse=True)

@@ -11,6 +11,12 @@ All notable changes to the **OpenSource Clipping** project will be documented in
 ## [Unreleased]
 
 ### Added
+- Upgrade phase 7, **checks before posting** (`clipping/editor/post_checks.py`, Check tab of the Clip Editor):
+  - **Ready to post?** panel: hook, own work and repeats, each green, amber or red, with the worst as the overall colour. Export and Export tonight run it and ask before exporting anything red.
+  - **Hook score**: Claude scores the first 3 seconds 1 to 10 with one fix (pictures, hook, captions, first voice line). Saved in the edit (`review.hook`, stale once the start changes) and in `hook_scores` in `clipping.db`, with the exported video's path; past scores with real "stayed to watch" numbers are shown to Claude.
+  - **Own-work meter** (0 to 100): voice-over share, original sound on its own, longest untouched stretch, music in the source sound (a short sound scan), own captions, own layout; with the top three things to change.
+  - **Repeat checker**: every export remembers its moments (`posted_moments`: the source by the Downloader's site and id, the time range and small picture fingerprints). The same moment on any channel is red, a look-alike picture amber.
+  - Tests now keep `clipping.db` in a temporary folder (`CLIPPING_DATA_DIR` in `tests/conftest.py`).
 - Upgrade phase 6, **overnight mode and watch folder** (`clipping/jobs/`, `clipping/gui/jobs_window.py`):
   - A **job list** in `clipping.db` (make clips, export, download): waiting now or tonight, running, done, failed, stopped; reorder, stop, try again, remove, one log per job.
   - **Job worker** (`python -m clipping.jobs.worker`): one at a time (lock file), low priority (nice 10, idle disk), started in the background by the apps and wrapped in `systemd-inhibit` so the laptop doesn't sleep; jobs left running by a crash are marked failed.

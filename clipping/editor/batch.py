@@ -212,6 +212,12 @@ def add_to_manifest(ready_root: str, project, record: dict, edit_folder: str | N
     else:
         rows.append(row)
     _save_manifest(ready_root, rows)
+    try:                                      # upgrade phase 7: remember the moments for the repeat checker
+        from clipping.editor import post_checks
+        post_checks.remember_moments(project, edit_folder)
+        post_checks.note_export(project, edit_folder, record.get("path") or "")
+    except Exception:  # noqa: BLE001 - the export itself worked
+        pass
     return row
 
 
