@@ -479,7 +479,11 @@ class SoundPanelsMixin:
         if self._loading or not (self.project.logo or {}).get("path"):
             return
         logo = self.project.logo
-        logo["corner"] = {n: v for v, n in O.LOGO_CORNERS}.get(self.logo_corner.get(), "top-left")
+        corner = {n: v for v, n in O.LOGO_CORNERS}.get(self.logo_corner.get(), "top-left")
+        if corner != logo.get("corner", "top-left"):   # picking a corner undoes a spot you dragged it to
+            logo.pop("x", None)
+            logo.pop("y", None)
+        logo["corner"] = corner
         logo["size"] = round(_float(self.logo_size, 0.16, 0.05, 0.4), 3)
         logo["opacity"] = round(_float(self.logo_opacity, 0.85, 0.1, 1.0), 2)
         self._remember_logo()
@@ -554,9 +558,10 @@ class SoundPanelsMixin:
             self.logo_info.set("No logo. Logos go in assets/logos/, one per channel.")
 
     # ============================================================ timeline lanes
-    def draw_sound_lanes(self, c, label_w, lane_h, top, span, total):
+    def draw_sound_lanes(self, c, place, lane_h, top, total):
+        """``place(t)`` is the timeline's x for edit time t (it zooms, phase A)."""
         def x_of(t):
-            return label_w + max(0.0, min(total, t)) / total * span
+            return place(max(0.0, min(total, t)))
 
         def lane_y(name):
             from clipping.editor.gui.app import LANES
