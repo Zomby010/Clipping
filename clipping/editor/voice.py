@@ -385,9 +385,14 @@ def voice_clips(project, folder: str | None = None) -> list[dict]:
         if not os.path.exists(path):
             continue
         dur = float(ln.get("duration") or 0.0) or probe_duration(path)
-        out.append({"path": os.path.abspath(path), "start": round(ln["start"], 3),
-                    "end": round(ln["start"] + dur, 3), "gain": round(float(ln.get("gain", 1.0)) * volume, 3),
-                    "line_id": ln["id"]})
+        from clipping.editor import sound   # phase C: voice effect and mic noise reduction
+        clip = {"path": os.path.abspath(path), "start": round(ln["start"], 3),
+                "end": round(ln["start"] + dur, 3), "gain": round(float(ln.get("gain", 1.0)) * volume, 3),
+                "line_id": ln["id"]}
+        filters = sound.voice_filter(project, ln)
+        if filters:
+            clip["filters"] = filters
+        out.append(clip)
     out.sort(key=lambda c: c["start"])
     return out
 

@@ -112,6 +112,8 @@ class Segment:
     # Colour: {"brightness": -1..1, "contrast": 0..2, "saturation": 0..3, "warmth": -1..1, "preset": name}
     look: dict = field(default_factory=dict)
     # --- end phase B ---
+    # --- phase C: noise reduction of the moment's own sound: "", light, medium, strong ---
+    denoise: str = ""
 
     @property
     def length(self) -> float:

@@ -207,6 +207,7 @@ class TimelineMixin:
                                fill="#d3f9d8" if made else "#fff3bf", outline="#2f9e44" if made else "#e67700",
                                tags=(f"line_{ln['id']}",))
         self.draw_sound_lanes(c, x_of, LANE_H, LANE_TOP, total)
+        self.draw_phase_c_marks(c, x_of, lambda name: LANE_TOP + LANES.index(name) * (LANE_H + 2), LANE_H, total)
         cy = LANE_TOP + LANES.index("Captions") * (LANE_H + 2)
         for cap in C.visible(self.project):
             x0, x1 = x_of(cap["start"]), x_of(cap["end"])

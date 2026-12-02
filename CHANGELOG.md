@@ -11,6 +11,12 @@ All notable changes to the **OpenSource Clipping** project will be documented in
 ## [Unreleased]
 
 ### Added
+- Clip Editor phase C, **sound**:
+  - **Noise reduction** per moment (`Segment.denoise`) and for mic recordings (`voices["mic_denoise"]`), with ffmpeg's afftdn.
+  - **Remove silences**: find quiet parts (`sound.find_silences`), see them on the timeline, untick any, cut the rest in one Undo step; warns about captions and voice lines inside.
+  - **Voice effects**: deep, high, robot, echo, radio, per line (`line["effect"]`) or for every line (`voices["effect"]`).
+  - **Beats**: find the music's beats with numpy (`beats.py`), show them on the Music lane, snap drags and cuts to them.
+  - **Save sound only** as MP3 or WAV, the same mix as the export (`sound.export_audio`).
 - Clip Editor phase B, **most wanted features** (Framing tab):
   - **Freeze frame** at the playhead, 0.3 to 5 s: the moment splits, the frame holds in between (`Segment.freeze`), its own sound pauses, music and voices carry on. Deleting it joins the moment again.
   - **Transitions** between moments: cut, fade through black, dissolve, slide, zoom, 0.2 to 1 s (`Segment.join`, `Segment.join_seconds`), drawn with ffmpeg's xfade and a sound crossfade. They overlap the moments, so the cut list shows how much shorter the video gets, and everything placed on a moment follows. A transition never takes more than half of either moment.

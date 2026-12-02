@@ -47,6 +47,7 @@ from clipping.editor.gui.sound_panels import SoundPanelsMixin
 from clipping.editor.gui.text_panels import ScrollPage, TextPanelsMixin
 from clipping.editor.gui.look_panels import LookPanelsMixin
 from clipping.editor.gui.place_panel import PlacePanelMixin
+from clipping.editor.gui.sound_tools import SoundToolsMixin
 from clipping.editor.gui.timeline_panel import LANES, LANE_H, LANE_LABEL_W, LANE_TOP, TimelineMixin  # noqa: F401
 
 APP_NAME = "Clip Editor"
@@ -110,7 +111,7 @@ def ui_font(root) -> tuple[str, int]:
     return (family, 10)
 
 
-class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, TextPanelsMixin, StoryPanelsMixin, ReactionPanelsMixin, SoundPanelsMixin, ReviewPanelsMixin, PlatformPanelsMixin):
+class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin, TextPanelsMixin, StoryPanelsMixin, ReactionPanelsMixin, SoundPanelsMixin, ReviewPanelsMixin, PlatformPanelsMixin):
     APP_NAME = APP_NAME
     COLORS = COLORS
 
@@ -450,6 +451,9 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, TextPanelsMixin
         self._build_story_page(self.story_tab.inner)   # phase 3
         self._build_voice_page(self.voice_tab.inner)   # phase 3
         self._build_sound_page(self.sound_tab.inner)
+        self._build_sound_tools(self.sound_tab.inner)      # phase C
+        self._build_voice_effect(self.voice_tab.inner)     # phase C
+        self._build_audio_export(self.export_tab.inner)    # phase C
         self._build_reactions_page(self.react_tab.inner)
         self._build_check_page(self.check_tab.inner)
         self.show_page("Framing")
@@ -642,6 +646,7 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, TextPanelsMixin
             self._refresh_upload()
             self._refresh_story()   # phase 3
             self._refresh_sound_page()
+            self._refresh_sound_tools()     # phase C
             self._refresh_reactions_page()
             self._refresh_check_page()
             self._refresh_platform_section()
