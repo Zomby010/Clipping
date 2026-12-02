@@ -11,6 +11,15 @@ All notable changes to the **OpenSource Clipping** project will be documented in
 ## [Unreleased]
 
 ### Added
+- Upgrade phase 1, **Downloader** (`clipping_downloader.py`, `clipping/downloader/`, `clipping/gui/downloader_app.py`):
+  - Keeps the videos you download in your own folder, `~/Videos/Clipping Downloads/<site>/<creator>/<date> - <title>.mp4`, with a `.jpg` cover, optional `.srt` subtitles and a `.clipping.json` note (link, creator, date, quality).
+  - **Preview card** before downloading: cover, title, creator, length, views, date, whether the site needs you signed in, and the size of each choice (best, 1080p, 720p, 480p, MP3, M4A), with the cost in KSh at your data price (`formats.estimate`, `formats.cost_ksh`).
+  - Subtitles in the languages you pick, **no watermark** where the site offers it (TikTok), AV1 avoided when another codec is offered, speed limit, Stop and carry on later, sign-in cookies from your browser.
+  - **History** in `~/.local/share/clipping/clipping.db` (`history.py`): the same video is never downloaded twice without asking; your `youtube_tracker` list is imported once.
+  - **Make clips**, **Open in Clip Editor**, **Play** and **Show in folder** for every downloaded video.
+  - `scripts/check_sites.py` checks which sites work on your computer; the installer adds a Clipping Downloader icon.
+- Clipping Studio takes **videos already on your computer** as well as links (`engine.local_video`): the link box keeps file paths with spaces (`settings.split_links`), **From my downloads…** adds them, and `clipping_studio.py --add VIDEO` opens with them. Your file is linked or copied into `outputs/`, never moved, and the creator names from the Downloader's note are kept out of tags.
+- Clip Editor: `clip_editor.py --video VIDEO` starts a new edit with that video (`open_video_as_new_edit`).
 - Clip Editor phase E, **extras**:
   - **Shapes** 1:1, 4:5 and 16:9 as well as 9:16 (`Project.shape`), with **Export in several shapes**. Text keeps the same size for tall videos and scales by area for the others (`styles.text_scale`).
   - **Stickers** from `assets/stickers/` (18 starter stickers made by `scripts/make_stickers.py`) and your own; anchored to their moment and placed with Place on video.

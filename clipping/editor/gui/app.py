@@ -1386,6 +1386,32 @@ class EditorApp(TimelineMixin, PlacePanelMixin, LookPanelsMixin, SoundToolsMixin
         self._sync_source()
         self.status("New edit. Add a video to start.")
 
+    def open_video_as_new_edit(self, path: str):
+        """A new edit holding one video, e.g. from the Downloader's "Open in Clip Editor"."""
+        try:
+            info = media.probe(path)
+        except media.MediaError as e:
+            messagebox.showerror(APP_NAME, str(e))
+            return
+        self.leave_place()
+        self.player.pause()
+        self.project = P.Project(title="Untitled edit", channel=self.project.channel)
+        self.apply_channel_logo()
+        self.apply_template_to_new_edit()
+        src = self.project.add_source(info)
+        self.project.title = src.name[:50] or "Untitled edit"
+        self.folder = None
+        self.history = P.History(self.project)
+        self.current_source_id = src.id
+        self.preview_path = None
+        self.mark_in = self.mark_out = None
+        self._show_marks()
+        self.watch.set("source")
+        self.save()
+        self.refresh_all()
+        self.load_source(src)
+        self.status(f"New edit with {src.name}. Watch it, then mark moments with I and O, or type them.")
+
     def open_dialog(self):
         path = filedialog.askopenfilename(title="Open an edit", initialdir=self.edits_root,
                                           filetypes=[("Clip Editor edit", P.PROJECT_FILE), ("All files", "*")])
@@ -1490,6 +1516,7 @@ def main(argv=None):
     import argparse
     parser = argparse.ArgumentParser(prog="clip_editor.py", description=APP_NAME)
     parser.add_argument("--clip", help="open a Clipping Studio clip (a video in My Clips) as a new edit")
+    parser.add_argument("--video", help="start a new edit with this video (e.g. one from the Downloader)")
     args = parser.parse_args(argv)
     try:
         media.require_ffmpeg()
@@ -1505,6 +1532,8 @@ def main(argv=None):
     app = EditorApp(root)
     if args.clip:
         root.after(300, lambda: app.open_clip(os.path.abspath(args.clip)))
+    elif args.video:
+        root.after(300, lambda: app.open_video_as_new_edit(os.path.abspath(os.path.expanduser(args.video))))
     root.mainloop()
 
 

@@ -28,3 +28,7 @@ assets/reactions/**
 !assets/reactions/*/.gitkeep
 /Montserrat-Black.ttf
 *.tflite
+
+# Downloader: your own choices
+downloader_settings.json
+downloader_settings.json.tmp

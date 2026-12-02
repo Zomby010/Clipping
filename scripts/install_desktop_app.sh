@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Adds "Clipping Studio" and "Clip Editor" to the Ubuntu app menu and puts
+# Adds "Clipping Studio", "Clip Editor" and "Clipping Downloader" to the Ubuntu app menu and puts
 # their icons on the Desktop.
 # Run from anywhere:  bash scripts/install_desktop_app.sh
 set -euo pipefail
@@ -81,11 +81,14 @@ make_launcher clipping-studio "Clipping Studio" "Turn long videos into Shorts" \
   clipping_studio.py assets/app/icon.png ClippingStudio
 make_launcher clip-editor "Clip Editor" "Pick your own moments and edit them into Shorts" \
   clip_editor.py assets/app/clip-editor.png ClipEditor
+make_launcher clipping-downloader "Clipping Downloader" "Download videos and keep them in your own folder" \
+  clipping_downloader.py assets/app/downloader.png ClippingDownloader
 
 update-desktop-database "$APPS_DIR" 2>/dev/null || true
 
-echo "Done. Open 'Clipping Studio' or 'Clip Editor' from the app menu or the Desktop icons."
+echo "Done. Open 'Clipping Studio', 'Clip Editor' or 'Clipping Downloader' from the app menu or the Desktop icons."
 echo "If the Desktop icon shows a warning, right-click it and choose 'Allow Launching'."
 echo "You can also start them from a terminal:"
 echo "  $PY $REPO_DIR/clipping_studio.py"
 echo "  $PY $REPO_DIR/clip_editor.py"
+echo "  $PY $REPO_DIR/clipping_downloader.py"
