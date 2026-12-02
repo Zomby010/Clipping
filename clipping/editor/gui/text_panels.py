@@ -181,6 +181,7 @@ class TextPanelsMixin:
         self._refresh_cover()
         self.kids_note.set("Kids video: when you upload, choose \"Yes, it's made for kids\"."
                            if self.project.channel == "Kids" else "")
+        self._refresh_series()
 
     # ------------------------------------------------------------ captions actions
     def _selected_caption_id(self):
@@ -565,6 +566,148 @@ class TextPanelsMixin:
         self.kids_note = tk.StringVar()
         ttk.Label(t, textvariable=self.kids_note, style="Help.TLabel", wraplength=255,
                   justify="left", foreground=_T["bad"]).pack(anchor="w", pady=(6, 0))
+        self._build_series_section(page)
+
+    # ============================================================ series and pinned comment (phase 9b)
+    def _build_series_section(self, page):
+        t = self._section(page, "Series and pinned comment")
+        ttk.Label(t, text="A run of Shorts on one story. The part number goes in the title bar, the title and "
+                          "an ending line.", style="Help.TLabel", wraplength=255, justify="left").pack(anchor="w")
+        ttk.Label(t, text="Series name", style="Card.TLabel").pack(anchor="w", pady=(4, 0))
+        self.series_name = tk.StringVar()
+        self.sr_name_box = ttk.Combobox(t, textvariable=self.series_name, values=[])
+        self.sr_name_box.pack(fill="x")
+        self.sr_name_box.bind("<<ComboboxSelected>>", lambda e: self._series_name_picked())
+        row = ttk.Frame(t, style="Card.TFrame")
+        row.pack(anchor="w", pady=(4, 0))
+        ttk.Label(row, text="Part", style="Card.TLabel").pack(side="left")
+        self.series_part = tk.StringVar()
+        ttk.Entry(row, textvariable=self.series_part, width=4).pack(side="left", padx=4)
+        ttk.Button(row, text="Use", width=0, style="Small.TButton", command=self.series_use).pack(side="left")
+        ttk.Button(row, text="Not in a series", width=0, style="Small.TButton",
+                   command=self.series_leave).pack(side="left", padx=4)
+        self.series_note = tk.StringVar()
+        ttk.Label(t, textvariable=self.series_note, style="Help.TLabel", wraplength=255,
+                  justify="left").pack(anchor="w", pady=(4, 0))
+        ttk.Label(t, text="Ending line", style="Card.TLabel").pack(anchor="w", pady=(6, 0))
+        self.series_teaser = tk.StringVar()
+        self.series_teaser_entry = ttk.Entry(t, textvariable=self.series_teaser)
+        self.series_teaser_entry.pack(fill="x")
+        self.series_teaser_entry.bind("<FocusOut>", lambda e: self.series_teaser_changed())
+        self.series_teaser_entry.bind("<Return>", lambda e: self.series_teaser_changed())
+        ttk.Button(t, text="Write it with Claude", width=0, style="Small.TButton",
+                   command=self.series_write_teaser).pack(anchor="w", pady=(4, 0))
+        ttk.Label(t, text="Pinned comment (YouTube can't pin it for you: copy it, then pin it in YouTube Studio)",
+                  style="Help.TLabel", wraplength=255, justify="left").pack(anchor="w", pady=(8, 0))
+        self.pinned_text = tk.Text(t, height=3, width=10, wrap="word", relief="flat", font=self.base_font,
+                                   highlightthickness=1, highlightbackground=_T["line"])
+        self.pinned_text.pack(fill="x")
+        self.pinned_text.bind("<FocusOut>", lambda e: self.pinned_changed())
+        row = ttk.Frame(t, style="Card.TFrame")
+        row.pack(anchor="w", pady=(4, 0))
+        ttk.Button(row, text="Write it with Claude", width=0, style="Small.TButton",
+                   command=self.series_write_pinned).pack(side="left")
+        ttk.Button(row, text="Copy", width=0, style="Small.TButton", command=self.copy_pinned).pack(side="left", padx=4)
+
+    def _series_name_picked(self):
+        from clipping.plan import series as SR
+        name = self.series_name.get().strip()
+        if name:
+            self.series_part.set(str(SR.next_part(name, self.project.channel, self.folder)))
+
+    def series_use(self):
+        from clipping.plan import series as SR
+        try:
+            part = self.series_part.get().strip()
+            SR.set_series(self.project, self.folder, self.series_name.get(), int(part) if part else None)
+        except ValueError as e:
+            self.status(str(e))
+            return
+        s = self.project.series
+        self.commit(f"Part {s['part']} of {s['name']}. The title bar's Part number, the title and the ending line follow.")
+
+    def series_leave(self):
+        from clipping.plan import series as SR
+        if SR.get(self.project):
+            SR.clear_series(self.project, self.folder)
+            self.commit("This edit is not in a series any more.")
+
+    def series_teaser_changed(self):
+        from clipping.plan import series as SR
+        s = SR.get(self.project)
+        if self._loading or not s or self.series_teaser.get().strip() == s.get("teaser", ""):
+            return
+        self.project.series = {**s, "teaser": self.series_teaser.get().strip()}
+        self.commit()
+
+    def pinned_changed(self):
+        from clipping.plan import series as SR
+        text = self.pinned_text.get("1.0", "end").strip()
+        if self._loading or text == SR.pinned_for(self.project):
+            return
+        s = SR.get(self.project)
+        if s:
+            self.project.series = {**s, "pinned": text}
+        else:
+            self.project.review = {**(self.project.review or {}), "pinned": text}
+        self.commit()
+
+    def _series_job(self, label, make, note):
+        if self.busy:
+            self.status("Wait for the current job to finish, or press Stop.")
+            return
+        snap = self.project.__class__.from_dict(self.project.to_dict())
+        settings = dict(self.settings)
+
+        def work(progress):
+            progress(0.1)
+            make(snap, settings)
+            return snap
+
+        def done(snap):
+            self.project.series = snap.series
+            self.project.review = {**(self.project.review or {}), **{k: v for k, v in (snap.review or {}).items()
+                                                                     if k == "pinned"}}
+            self.commit(note)
+        self.run_job(label, work, done)
+
+    def series_write_teaser(self):
+        from clipping.plan import series as SR
+        if not SR.get(self.project):
+            self.status("Put this edit in a series first (name and part, then Use).")
+            return
+        self._series_job("Claude is writing the ending line…", SR.write_teaser, "Ending line written. You can change it.")
+
+    def series_write_pinned(self):
+        from clipping.plan import series as SR
+        self._series_job("Claude is writing a pinned comment…", SR.write_pinned, "Pinned comment written. You can change it.")
+
+    def copy_pinned(self):
+        text = self.pinned_text.get("1.0", "end").strip()
+        if not text:
+            self.status("Write the pinned comment first.")
+            return
+        self.root.clipboard_clear()
+        self.root.clipboard_append(text)
+        self.status("Copied. After the video is up, paste it as a comment in YouTube Studio and pin it.")
+
+    def _refresh_series(self):
+        from clipping.plan import series as SR
+        s = SR.get(self.project)
+        focus = self.root.focus_get()
+        self.sr_name_box.configure(values=SR.names(self.project.channel))
+        if focus is not self.sr_name_box:
+            self.series_name.set(s.get("name", ""))
+        self.series_part.set(str(s["part"]) if s else "")
+        if s:
+            self.series_note.set(f"Posts as: {SR.series_title(self.project, publish.upload_fields(self.project)['title'], publish.TITLE_LIMIT)}")
+        else:
+            self.series_note.set("Not in a series.")
+        if focus is not self.series_teaser_entry:
+            self.series_teaser.set(s.get("teaser", "") if s else "")
+        if focus is not self.pinned_text:
+            self.pinned_text.delete("1.0", "end")
+            self.pinned_text.insert("1.0", SR.pinned_for(self.project))
 
     def _title_count(self):
         n = len(self.up_title.get())

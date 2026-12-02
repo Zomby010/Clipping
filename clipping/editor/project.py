@@ -175,6 +175,8 @@ class Project:
     # --- upgrade phase 5: title bar and channel border {"title": off|hook|part|text, "text", "part",
     #     "place": top|bottom, "border": bool, colours} (see layouts.py) ---
     frame: dict = field(default_factory=dict)
+    # --- upgrade phase 9b: part of a series {"name", "part", "teaser", "pinned"} (see plan/series.py) ---
+    series: dict = field(default_factory=dict)
     created: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
     version: int = PROJECT_VERSION
 

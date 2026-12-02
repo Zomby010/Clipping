@@ -40,7 +40,8 @@ def upload_item(project) -> dict:
     """The upload fields in the same keys Clipping Studio's manifest uses
     (youtube_title_final, youtube_description_final, hastag, ...)."""
     up = upload_fields(project)
-    title = up["title"][:TITLE_LIMIT]
+    from clipping.plan import series as SR
+    title = SR.series_title(project, up["title"], TITLE_LIMIT)   # phase 9b: "... (Part 3)"
     hashtags = " ".join(up["hashtags"].split())
     tags = [t.lstrip("#") for t in hashtags.split() if t.lstrip("#")]
     item = {
@@ -51,6 +52,10 @@ def upload_item(project) -> dict:
         "youtube_tags_final": tags,
         "tiktok_caption_final": f"{title} {hashtags}".strip(),
     }
+    if SR.get(project):
+        item["series"], item["series_part"] = project.series["name"], int(project.series["part"])
+        if SR.ending(project):     # phase 9b: "Part 4 tomorrow" closes the description
+            item["youtube_description_final"] = f"{item['youtube_description_final']}\n\n{SR.ending(project)}".strip()
     from clipping.editor import audio_mix
     credit = audio_mix.music_credit(project)
     if credit:  # credit the music in the description itself, so it gets posted
