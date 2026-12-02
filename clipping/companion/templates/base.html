@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{% block title %}Clipping{% endblock %}</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header>
+  <b>Clipping</b>
+  <nav><a href="/">Today</a><a href="/jobs">Jobs</a></nav>
+</header>
+<main>{% block body %}{% endblock %}</main>
+<dialog id="ask">
+  <pre id="ask-text"></pre>
+  <label id="ask-test-row"><input type="checkbox" id="ask-test"> Private test (nothing goes public)</label>
+  <div class="row"><button id="ask-yes" class="primary">Yes, schedule</button><button id="ask-no">Cancel</button></div>
+</dialog>
+<p class="foot">Works only on the same Wi-Fi as the laptop.</p>
+<script src="/static/app.js"></script>
+</body>
+</html>

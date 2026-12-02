@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Today · Clipping{% endblock %}
+{% block body %}
+<div class="days"><a href="/?day={{ prev }}">◀</a><h1>{{ pretty }}</h1><a href="/?day={{ next }}">▶</a></div>
+{% for col in columns %}
+<section>
+  <h2>{{ col.channel }}</h2>
+  {% for s in col.slots %}
+  <article class="card" data-id="{{ s.id }}">
+    <div class="time">{{ s.time }}<small> Nairobi</small></div>
+    {% if s.empty %}
+      <p class="muted">Nothing in this slot yet.</p>
+    {% else %}
+      <a class="cover" href="/watch/{{ s.id }}"><img src="/cover/{{ s.id }}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"></a>
+      <div class="info">
+        <a class="title" href="/watch/{{ s.id }}">{{ s.title }}</a>
+        <div class="muted"><span class="dot {{ s.check }}" title="{{ s.reason }}"></span>{{ {'green': 'Good to go', 'amber': 'Worth a look', 'red': 'Fix before posting', 'none': 'Not checked'}[s.check] }} · {{ s.length }} s</div>
+        <div class="status" data-status>{% if s.state == 'scheduled' %}✔ Scheduled{% elif s.review and s.review.status == 'approved' %}✔ Approved{% elif s.review and s.review.status == 'fix' %}🔧 Fix later: {{ s.review.note }}{% endif %}</div>
+        <div class="row">
+          <button data-act="approve">Approve</button>
+          <button data-act="fix">Fix later</button>
+          <button data-act="post" class="primary"{% if s.state == 'scheduled' %} disabled{% endif %}>Post</button>
+        </div>
+      </div>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+{% endfor %}
+{% endblock %}

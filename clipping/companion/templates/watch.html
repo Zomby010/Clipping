@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Clipping{% endblock %}
+{% block body %}
+<p><a href="/">◀ Today</a></p>
+<article class="card watch" data-id="{{ id }}">
+  <video controls playsinline preload="metadata" src="/video/{{ id }}" poster="/cover/{{ id }}"></video>
+  <h1>{{ title }}</h1>
+  <div class="muted"><span class="dot {{ check[0] }}" title="{{ check[1] }}"></span>{{ check[1] }}</div>
+  <div class="status" data-status>{% if review and review.status == 'approved' %}✔ Approved{% elif review and review.status == 'fix' %}🔧 Fix later: {{ review.note }}{% endif %}</div>
+  <div class="row">
+    <button data-act="approve">Approve</button>
+    <button data-act="fix">Fix later</button>
+    <button data-act="post" class="primary">Post</button>
+  </div>
+</article>
+{% endblock %}

@@ -285,11 +285,21 @@ class HomeApp:
         self.earn_button.pack(side="right", padx=(0, 8))
         self.trends_button = ttk.Button(inner, text="Trends", command=self.open_trends)     # upgrade phase 11
         self.trends_button.pack(side="right", padx=(0, 8))
+        self.phone_button = ttk.Button(inner, text="Phone", command=self.open_phone)        # upgrade phase 12
+        self.phone_button.pack(side="right", padx=(0, 8))
 
     def open_plan(self):
         from clipping.plan import gui as PG
         self.plan_window = PG.PlanWindow(self.root, self.base_font)
         return self.plan_window
+
+    def open_phone(self):
+        from clipping.companion import gui as PG, server
+        if getattr(self, "companion", None) is None:
+            self.companion = server.Companion()
+            self.root.bind("<Destroy>", lambda e: self.companion.stop() if e.widget is self.root else None, add="+")
+        self.phone_window = PG.PhoneWindow(self.root, self.base_font, self.companion)
+        return self.phone_window
 
     def open_trends(self):
         from clipping.trends import gui as TG

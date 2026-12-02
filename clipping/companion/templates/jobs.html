@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Jobs · Clipping{% endblock %}
+{% block body %}
+<h1>Jobs</h1>
+<meta http-equiv="refresh" content="5">
+{% for j in jobs %}
+<article class="card job">
+  <div class="info"><b>{{ j.title }}</b>
+  <div class="muted">{{ j.text }}</div>
+  {% if j.open %}<progress max="100" value="{{ j.percent }}"></progress>{% endif %}</div>
+</article>
+{% else %}
+<p class="muted">Nothing on the job list.</p>
+{% endfor %}
+{% endblock %}

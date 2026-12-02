@@ -255,12 +255,23 @@ def describe_slot(slot: dict, rows: list[dict]) -> dict:
     if row:
         out.update(title=title_of(row), length=float(row.get("duration") or 0), cover=row.get("thumbnail_path") or "")
         out["check"], out["reason"] = check_for(row)
+        out["review"] = phone_review(row)
         out["targets"] = [t for t in TARGETS if _target_on(t)]
     return out
 
 
 def _target_on(target: str) -> bool:
     return SL.settings().get("targets", {}).get(target, True)
+
+
+# ================================================================ the phone (phase 12)
+def phone_review(row: dict) -> dict | None:
+    """What was decided on the phone for this Short: {"status": "approved"|"fix", "note"} or None."""
+    try:
+        from clipping.companion import server
+        return server.reviews().get(row["video_path"])
+    except Exception:  # noqa: BLE001
+        return None
 
 
 # ================================================================ pinned comment (phase 9b)

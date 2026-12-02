@@ -223,6 +223,13 @@ python clipping_home.py                  # or the "Clipping" icon on the Desktop
 
 **Find a line** (box on Home, and the Export tab of the Clip Editor): every transcript the apps make (Whisper words in the editor, `.srt` files in My Clips and exported edits, the Downloader's subtitles) goes into one searchable index. Type `six stars` (or a phrase in quotes, plus an optional creator or channel) and every moment it is said is listed with the video, the time and the words around it. **Open in Clip Editor** starts an edit at that time; in the editor, **Add as a moment** puts it in the open edit. **Rebuild the index** adds everything already on disk.
 
+### Phone
+
+**Phone** on Home starts a small web page on the laptop that your phone can open over your home Wi-Fi. Press **Start**, scan the QR code with the phone's camera, and you get today's plan (3 channels × 2 slots, each with cover, title, time and its green, amber or red check), **Watch** (plays the exported Short, streamed in chunks so it starts fast) and **Jobs** (what the job list is doing). On each Short: **Approve**, **Fix later** (type a note; it shows in the Clip Editor the next time that edit is opened) and **Post** (the same dry run and **Yes, schedule** as on the laptop, with a **Private test** tick). Approving or posting changes the same database the laptop apps read, so Today's plan on the laptop shows it within a few seconds.
+
+- It listens only on the laptop's home Wi-Fi address (never a public one) and every request needs the key in the QR code. **New key** makes a new key and the old QR code stops working. It works only on the same Wi-Fi.
+- Away from home: Tailscale (free) can reach the same page from anywhere. Nothing is installed or turned on for that; the Phone window only says so.
+
 ## 🌙 Jobs, Work tonight and the watch folder
 
 Long jobs (making clips, exports, downloads) can wait for the night, when the laptop is free and data may be cheaper. Press **Jobs…** on Home, in the Studio (next to Stop) or in the Clip Editor (Export tab).
