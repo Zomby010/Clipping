@@ -44,7 +44,9 @@ CHANNELS = ("GTA 6", "Sports", "Kids", "Other")
 #   auto      crop that follows the people / action (worked out once per moment)
 #   crop      crop with a manual left-right / up-down position
 #   fit_blur  whole picture fitted in the middle, blurred copy behind it
-FRAMING_MODES = ("auto", "crop", "fit_blur")
+#   split     gameplay box on top, face box below (upgrade phase 5, see layouts.py)
+#   pip       gameplay fills the frame, face box small in a corner
+FRAMING_MODES = ("auto", "crop", "fit_blur", "split", "pip")
 
 
 def _new_id(prefix: str) -> str:
@@ -72,6 +74,13 @@ class Framing:
     zoom: float = 1.0         # 1 = no zoom, 1.5 = punch in 50 %
     auto_x: float | None = None  # result of the auto-crop, None until worked out
     auto_y: float | None = None
+    # --- upgrade phase 5: layouts (fractions of the picture: [x, y, w, h]) ---
+    main_box: list | None = None     # the gameplay (None = the whole picture)
+    face_box: list | None = None     # the streamer's camera
+    split_share: float = 0.62        # split: the gameplay's part of the height
+    face_on_top: bool = False        # split: face above the gameplay
+    pip_corner: str = "bottom-right"
+    pip_size: float = 0.34           # pip: width of the face box, part of the video's width
 
     def centre(self) -> tuple[float, float]:
         """The crop centre to use, as fractions of the frame."""
@@ -163,6 +172,9 @@ class Project:
     exports: list[dict] = field(default_factory=list)
     # --- phase E: the video's shape ("9:16", "1:1", "4:5", "16:9"), stickers live in overlays ---
     shape: str = "9:16"
+    # --- upgrade phase 5: title bar and channel border {"title": off|hook|part|text, "text", "part",
+    #     "place": top|bottom, "border": bool, colours} (see layouts.py) ---
+    frame: dict = field(default_factory=dict)
     created: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
     version: int = PROJECT_VERSION
 

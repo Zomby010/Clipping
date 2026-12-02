@@ -1,0 +1,194 @@
+<title>Layouts and title bar tests</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+/* Layout: one column checklist, sticky tally on top, grouped by phase. Same look as the phase test pages. */
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1d2330;--muted:#5d6779;--line:#dde1e8;--accent:#c2410c;--pass:#18794e;--fail:#c0262d;--on:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10141c;--card:#181e29;--fg:#eef0f5;--muted:#9aa4b6;--line:#2c3445;--accent:#ff8a4c;--pass:#4cc38a;--fail:#ff7b72;--on:#10141c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10141c;--card:#181e29;--fg:#eef0f5;--muted:#9aa4b6;--line:#2c3445;--accent:#ff8a4c;--pass:#4cc38a;--fail:#ff7b72;--on:#10141c;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 Inter,system-ui,sans-serif;padding-block:0 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:760px;margin:0 auto}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;text-wrap:balance}
+h1{font-size:28px;margin:24px 0 4px}
+h2{font-size:18px;margin:28px 0 4px}
+p{margin:4px 0 8px;color:var(--muted)}
+code{overflow-wrap:anywhere;color:var(--fg);font-size:13px}
+#bar{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);border-bottom:1px solid var(--line);padding-block:10px;z-index:2;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;gap:4px 16px}
+#save{color:var(--muted)}#save.err{color:var(--fail)}
+.t{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:8px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 8px}
+.t b{color:var(--accent);font-variant-numeric:tabular-nums}
+.exp{color:var(--muted)}
+.ctl{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+button{font:600 13px Inter,sans-serif;border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:7px;padding:6px 14px;cursor:pointer}
+button.p[aria-pressed="true"]{background:var(--pass);border-color:var(--pass);color:var(--on)}
+button.f[aria-pressed="true"]{background:var(--fail);border-color:var(--fail);color:var(--on)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input{flex:1 1 200px;min-width:0;font:inherit;font-size:13px;padding:6px 9px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+button:disabled,input:disabled{opacity:.5;cursor:default}
+</style>
+<main>
+<h1>Upgrade phase 5a: layouts and title bar tests</h1>
+<p>The Clip Editor can show the gameplay and the streamer's face as a split screen or picture in picture, and put a title bar and border in the channel's colours on the whole edit. Mark each Pass or Fail and note what you saw.</p>
+<p>Get it first: <code>cd ~/Desktop/Clipping && git pull</code>, then open <b>Clipping</b> &gt; Edit and post (or <code>python clip_editor.py</code>).</p>
+<div id="bar"><span id="tally"></span><span id="save" role="status">Loading your saved marks…</span></div>
+<div id="list"></div>
+</main>
+<script>
+// Ids are the saved keys: never renumber an existing one.
+const GROUPS=[
+[
+"1. Split screen",
+"Open Clip Editor with a gameplay video that has the streamer's webcam in a corner. Add a moment and pick it in the cut list.",
+[
+[
+"1.1",
+"Framing tab: pick Split screen: gameplay and face",
+"Buttons Set the boxes… and Find the face show, with a slider and Face on top; the line at the bottom says whether a face was found"
+],
+[
+"1.2",
+"Press Set the boxes…",
+"A window shows a still with an orange Gameplay box and a blue Face box"
+],
+[
+"1.3",
+"Drag the blue box onto the webcam, drag its corner square to fit it, leave the tick on and press Save",
+"The window closes and says Boxes set. Saved for <creator>"
+],
+[
+"1.4",
+"Watch My cut",
+"The gameplay fills the top, the webcam fills the bottom, nothing is stretched"
+],
+[
+"1.5",
+"Move the Gameplay part of the height slider, then tick Face on top",
+"The split moves; then the face is on top and the gameplay below"
+],
+[
+"1.6",
+"Add another moment from a video by the same creator and pick Split screen",
+"The boxes are already in the right place (it says it used the saved boxes)"
+]
+]
+],
+[
+"2. Picture in picture",
+"",
+[
+[
+"2.1",
+"Pick Picture in picture: face in a corner",
+"The gameplay fills the video and the webcam sits small in a corner with a thin white edge"
+],
+[
+"2.2",
+"Change Corner to Top left and move Face size",
+"The face box moves and grows or shrinks; it stays clear of the platform's buttons at the bottom"
+],
+[
+"2.3",
+"Press Find the face on a video with a clear face",
+"The face box goes round the face (head and shoulders)"
+]
+]
+],
+[
+"3. Title bar and border",
+"Open Title bar and border on the Framing tab.",
+[
+[
+"3.1",
+"Write a hook on the Hook and text tab, then pick The hook as the title bar",
+"A band in the channel's colours shows the hook in capitals; the hook isn't shown a second time"
+],
+[
+"3.2",
+"Pick Part number and set it to 3, then Bottom",
+"The bar says PART 3 and sits above the buttons area at the bottom"
+],
+[
+"3.3",
+"Pick My own words, type something, press Enter",
+"The bar shows your words"
+],
+[
+"3.4",
+"Tick Channel border",
+"A thin frame in the channel's colour goes round the video"
+],
+[
+"3.5",
+"Change the channel at the top (Kids, Sports, GTA 6)",
+"The bar and border colours change: orange and yellow, dark green and yellow, black and purple"
+],
+[
+"3.6",
+"Press Undo a few times",
+"The title bar settings go back step by step"
+]
+]
+],
+[
+"4. Export",
+"",
+[
+[
+"4.1",
+"Export an edit with split screen, a title bar and a border",
+"The video in Ready to post looks the same as My cut"
+],
+[
+"4.2",
+"Open an edit made before this update",
+"It looks and exports exactly as before"
+]
+]
+]
+];
+const list=document.getElementById('list'),save=document.getElementById('save'),tally=document.getElementById('tally');
+const rows={},state={},queue={};
+let db=null;
+const say=(t,err)=>{save.textContent=t;save.className=err?'err':''};
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e};
+for(const [name,about,tests] of GROUPS){
+  list.append(el('h2','',name),el('p','',about));
+  for(const [num,act,exp] of tests){
+    const id='p'+num.replace('.','-');
+    state[id]={status:'',note:''};
+    const box=el('div','t'),body=el('div'),ctl=el('div','ctl');
+    body.append(el('div','',act),el('div','exp','Pass if: '+exp));
+    const p=el('button','p','Pass'),f=el('button','f','Fail'),note=el('input');
+    note.id='note-'+id;note.placeholder='What did you see?';note.setAttribute('aria-label','Note for test '+num);
+    for(const [b,v] of [[p,'pass'],[f,'fail']]){b.type='button';b.disabled=true;b.onclick=()=>{state[id].status=state[id].status===v?'':v;paint(id);write(id)}}
+    note.disabled=true;note.onchange=()=>{state[id].note=note.value;write(id)};
+    ctl.append(p,f,note);box.append(el('b','',num),body,ctl);list.append(box);
+    rows[id]={p,f,note};
+  }
+}
+function paint(id){
+  const r=rows[id],s=state[id];
+  r.p.setAttribute('aria-pressed',s.status==='pass');r.f.setAttribute('aria-pressed',s.status==='fail');
+  if(document.activeElement!==r.note)r.note.value=s.note;
+  const all=Object.values(state),pass=all.filter(x=>x.status==='pass').length,fail=all.filter(x=>x.status==='fail').length;
+  tally.textContent=`${pass} passed · ${fail} failed · ${all.length-pass-fail} to do`;
+}
+function write(id){
+  say('Saving…');
+  const data={status:state[id].status,note:state[id].note,at:Date.now()};
+  queue[id]=(queue[id]||Promise.resolve()).then(()=>db.collection('results').doc(id).set(data))
+    .then(()=>say('Saved'),e=>say('Not saved ('+((e&&e.code)||'unknown')+'). Mark it again, or tell Claude in the terminal.',true));
+}
+Object.keys(rows).forEach(paint);
+(async()=>{
+  const timer=setTimeout(()=>say('Saved marks did not load. Open this page signed in to claude.ai.',true),10000);
+  try{db=await claude.use('db')}catch(e){}
+  if(!db){clearTimeout(timer);say('Marks cannot be saved in this view. Open this page signed in to claude.ai.',true);return}
+  db.collection('results').onSnapshot(snap=>{
+    clearTimeout(timer);
+    snap.docs.forEach(d=>{if(state[d.id]){const v=d.data();state[d.id]={status:v.status||'',note:v.note||''};paint(d.id)}});
+    Object.values(rows).forEach(r=>r.p.disabled=r.f.disabled=r.note.disabled=false);
+    say('Saved');
+  },e=>{clearTimeout(timer);say('Could not load your marks ('+((e&&e.code)||'unknown')+').',true)});
+})();
+</script>

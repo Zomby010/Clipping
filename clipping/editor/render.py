@@ -25,7 +25,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime
 
-from clipping.editor import audio_mix, framing, looks, overlays, reactions, text_layers
+from clipping.editor import audio_mix, framing, layouts, looks, overlays, reactions, text_layers
 from clipping.editor import timeline as TL
 from clipping.editor.project import Project, Segment, Source, safe_name
 
@@ -144,7 +144,12 @@ def video_filter(seg: Segment, src: Source, q: Quality, label_in: str, label_out
         return (f"{head},scale=w='trunc(iw*max(1,{z})/2)*2':h='trunc(ih*max(1,{z})/2)*2':eval=frame,"
                 f"crop=w={cw}:h={ch}:x='clip(iw*({x})-ow/2,0,iw-ow)':y='clip(ih*({y})-oh/2,0,ih-oh)',"
                 f"scale={W}:{H}:flags=bicubic,{tail}")
+    if fr.mode == "split":                # upgrade phase 5: gameplay over face
+        return layouts.split_filter(fr, sw, sh, W, H, head, tail, seg.id)
     cw, ch, x, y = framing.crop_box(sw, sh, fr.centre(), fr.zoom, W, H)
+    if fr.mode == "pip":                  # upgrade phase 5: face in a corner
+        return layouts.pip_filter(fr, sw, sh, W, H, head, tail, seg.id,
+                                  f"crop={cw}:{ch}:{x}:{y},scale={W}:{H}:flags=bicubic")
     return f"{head},crop={cw}:{ch}:{x}:{y},scale={W}:{H}:flags=bicubic,{tail}"
 
 
@@ -280,6 +285,10 @@ def build_command(project: Project, out_path: str, q: Quality = EXPORT,
     if fx:
         parts.append(f"[vcat]{','.join(fx)}[vfx]")
         last = "vfx"
+    frame = layouts.frame_filters(project, q.width, q.height)   # upgrade phase 5: title bar, border
+    if frame:
+        parts.append(f"[{last}]{','.join(frame)}[vframe]")
+        last = "vframe"
     reaction_inputs = []
     # --- phase 4: reactions, arrows and circles, logo (under the text) ---
     if visuals is not None:
@@ -525,7 +534,8 @@ def text_layers_for(project: Project, q: Quality, workdir: str, fonts=None, log=
     """Captions, hook and pop-ups for this render (None when there are none)."""
     from clipping.editor import styles
     has_text = (project.captions or (project.hook or {}).get("text")
-                or any(o.get("type") == "text" for o in project.overlays))
+                or any(o.get("type") == "text" for o in project.overlays)
+                or layouts.title_text(project))          # upgrade phase 5: the title bar's words
     if not has_text:
         return None
     if fonts is None:
@@ -629,6 +639,7 @@ def edit_fingerprint(project: Project, q: Quality, voices: "list[dict] | None" =
         "cutouts": [bool(__import__("clipping.editor.cutout", fromlist=["x"]).ready_mask(project, o))
                     for o in project.overlays if o.get("cutout")],
         "shape": shape_of(project),
+        "frame": layouts.fingerprint_data(project),
         "audio": audio_mix.fingerprint_data(project),
         "sources": [[s.id, s.path, os.path.getmtime(s.path) if os.path.exists(s.path) else 0]
                     for s in project.sources],
